@@ -1,0 +1,59 @@
+name: Publish Mod JAR Releases
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with full tag history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Build and publish missing tag releases (JAR only)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          for tag in $(git tag -l 'v*' --sort=v:refname); do
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "Release $tag already exists, skipping."
+              continue
+            fi
+
+            echo "Building release JAR for $tag..."
+            git checkout -f "$tag"
+            sed -i 's/\r$//' gradlew
+            chmod +x gradlew
+            ./gradlew clean jar --no-daemon
+
+            jar_file=$(find build/libs -maxdepth 1 -type f -name 'oretracker-*.jar' | head -n 1)
+            if [ -z "$jar_file" ]; then
+              echo "ERROR: No JAR found for $tag"
+              exit 1
+            fi
+
+            notes=$(git tag -l --format='%(contents)' "$tag")
+            if [ -z "$notes" ]; then
+              notes="Ore Tracker $tag for NeoForge 1.21.1"
+            fi
+
+            gh release create "$tag" "$jar_file" \
+              --title "Ore Tracker $tag (NeoForge 1.21.1)" \
+              --notes "$notes"
+          done
