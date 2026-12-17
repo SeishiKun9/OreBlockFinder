@@ -42,6 +42,7 @@ public final class BlockPickerScreen extends Screen {
     private Button radiusButton;
     private Button clearButton;
     private Button filterButton;
+    private Button presetButton;
     private boolean selectedOnly = false;
     private boolean oreFilterTab = false;
     private int shownCount = 0;
@@ -188,7 +189,10 @@ public final class BlockPickerScreen extends Screen {
                         config.toggleCustomBlock(lookedAtId);
                         OreTrackerMod.onConfigChanged();
                         rebuildList(searchBox.getValue());
-                        clearButton.active = !config.getCustomBlocks().isEmpty();
+                        clearButton.active = hasActiveItemsInTab(config);
+                        if (presetButton != null) {
+                            presetButton.setMessage(presetButtonLabel(config));
+                        }
                     }
                 }
         ).bounds(left + (btnWidth + gap) * 2, rowY, btnWidth, 20).build();
@@ -209,6 +213,9 @@ public final class BlockPickerScreen extends Screen {
                         config.clearOreBlacklist();
                     } else {
                         config.clearCustomBlocks();
+                        if (presetButton != null) {
+                            presetButton.setMessage(presetButtonLabel(config));
+                        }
                     }
                     OreTrackerMod.onConfigChanged();
                     rebuildList(searchBox.getValue());
@@ -245,7 +252,18 @@ public final class BlockPickerScreen extends Screen {
             btn.setMessage(tracersButtonLabel(config));
         }).bounds(left + (r2BtnW + gap) * 3, row2Y, listWidth - (r2BtnW + gap) * 3, 20).build());
 
-        int listTop = 94;
+        int row3Y = 92;
+        presetButton = Button.builder(presetButtonLabel(config), btn -> {
+            config.cyclePreset();
+            OreTrackerMod.onConfigChanged();
+            btn.setMessage(presetButtonLabel(config));
+            clearButton.active = hasActiveItemsInTab(config);
+            rebuildList(searchBox.getValue());
+        }).bounds(left, row3Y, listWidth, 20).build();
+        presetButton.setTooltip(Tooltip.create(Component.translatable("screen.oretracker.preset_tooltip")));
+        addRenderableWidget(presetButton);
+
+        int listTop = 116;
         int listBottom = this.height - 34;
         int listHeight = Math.max(40, listBottom - listTop);
         blockList = new BlockListWidget(this.minecraft, this.width, listHeight, listTop, 28, listWidth);
@@ -308,6 +326,14 @@ public final class BlockPickerScreen extends Screen {
     private static Component tracersButtonLabel(TrackerConfig config) {
         return Component.translatable(
                 config.isTracersEnabled() ? "screen.oretracker.tracers_on" : "screen.oretracker.tracers_off"
+        );
+    }
+
+    private static Component presetButtonLabel(TrackerConfig config) {
+        return Component.translatable(
+                "screen.oretracker.preset",
+                config.getActivePreset(),
+                config.getCustomBlocks().size()
         );
     }
 
@@ -496,6 +522,9 @@ public final class BlockPickerScreen extends Screen {
                         config.toggleOreBlacklist(data.id);
                     } else {
                         config.toggleCustomBlock(data.id);
+                        if (presetButton != null) {
+                            presetButton.setMessage(presetButtonLabel(config));
+                        }
                     }
                     OreTrackerMod.onConfigChanged();
                     clearButton.active = hasActiveItemsInTab(config);

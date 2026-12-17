@@ -228,6 +228,59 @@ public final class TrackerCommands {
                             );
                             return Command.SINGLE_SUCCESS;
                         }))
+                        .then(Commands.literal("preset")
+                                .then(Commands.literal("list").executes(ctx -> {
+                                    TrackerConfig config = OreTrackerMod.getConfig();
+                                    String names = String.join(", ", config.getPresetNames());
+                                    ctx.getSource().sendSuccess(
+                                            () -> Component.translatable(
+                                                    "command.oretracker.preset_list",
+                                                    config.getActivePreset(),
+                                                    names
+                                            ),
+                                            false
+                                    );
+                                    return Command.SINGLE_SUCCESS;
+                                }))
+                                .then(Commands.literal("use")
+                                        .then(Commands.argument("name", StringArgumentType.word()).executes(ctx -> {
+                                            String name = StringArgumentType.getString(ctx, "name");
+                                            OreTrackerMod.getConfig().selectPreset(name);
+                                            OreTrackerMod.onConfigChanged();
+                                            ctx.getSource().sendSuccess(
+                                                    () -> Component.translatable("command.oretracker.preset_used", name),
+                                                    false
+                                            );
+                                            return Command.SINGLE_SUCCESS;
+                                        })))
+                                .then(Commands.literal("save")
+                                        .then(Commands.argument("name", StringArgumentType.word()).executes(ctx -> {
+                                            String name = StringArgumentType.getString(ctx, "name");
+                                            OreTrackerMod.getConfig().savePreset(name);
+                                            OreTrackerMod.onConfigChanged();
+                                            ctx.getSource().sendSuccess(
+                                                    () -> Component.translatable("command.oretracker.preset_saved", name),
+                                                    false
+                                            );
+                                            return Command.SINGLE_SUCCESS;
+                                        })))
+                                .then(Commands.literal("delete")
+                                        .then(Commands.argument("name", StringArgumentType.word()).executes(ctx -> {
+                                            String name = StringArgumentType.getString(ctx, "name");
+                                            boolean deleted = OreTrackerMod.getConfig().deletePreset(name);
+                                            OreTrackerMod.onConfigChanged();
+                                            if (!deleted) {
+                                                ctx.getSource().sendFailure(
+                                                        Component.translatable("command.oretracker.preset_delete_failed", name)
+                                                );
+                                                return 0;
+                                            }
+                                            ctx.getSource().sendSuccess(
+                                                    () -> Component.translatable("command.oretracker.preset_deleted", name),
+                                                    false
+                                            );
+                                            return Command.SINGLE_SUCCESS;
+                                        }))))
         );
     }
 }

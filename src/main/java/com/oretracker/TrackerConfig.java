@@ -35,6 +35,7 @@ public final class TrackerConfig {
     public static final int MIN_RADIUS = 8;
     public static final int MAX_RADIUS = 64;
     public static final int DEFAULT_RADIUS = 24;
+    public static final String DEFAULT_PRESET = "Default";
     public static final int[] COLOR_PALETTE = {
             0xFFFFFF, // White
             0xFFD600, // Gold
@@ -71,7 +72,8 @@ public final class TrackerConfig {
     private int scanRadius = DEFAULT_RADIUS;
     private boolean hudEnabled = true;
     private boolean tracersEnabled = false;
-    private final Set<ResourceLocation> customBlocks = new LinkedHashSet<>();
+    private String activePreset = DEFAULT_PRESET;
+    private final Map<String, Set<ResourceLocation>> presets = new LinkedHashMap<>();
     private final Set<ResourceLocation> oreBlacklist = new LinkedHashSet<>();
     private final Map<ResourceLocation, Integer> colorOverrides = new LinkedHashMap<>();
 
@@ -81,6 +83,31 @@ public final class TrackerConfig {
 
     public TrackerConfig(Path configFile) {
         this.configFile = configFile;
+        initDefaultPresets();
+    }
+
+    private void initDefaultPresets() {
+        presets.clear();
+        presets.put(DEFAULT_PRESET, new LinkedHashSet<>());
+        Set<ResourceLocation> loot = new LinkedHashSet<>();
+        loot.add(ResourceLocation.fromNamespaceAndPath("minecraft", "chest"));
+        loot.add(ResourceLocation.fromNamespaceAndPath("minecraft", "barrel"));
+        loot.add(ResourceLocation.fromNamespaceAndPath("minecraft", "spawner"));
+        loot.add(ResourceLocation.fromNamespaceAndPath("minecraft", "ender_chest"));
+        loot.add(ResourceLocation.fromNamespaceAndPath("minecraft", "trial_spawner"));
+        presets.put("Loot", loot);
+        Set<ResourceLocation> nether = new LinkedHashSet<>();
+        nether.add(ResourceLocation.fromNamespaceAndPath("minecraft", "ancient_debris"));
+        nether.add(ResourceLocation.fromNamespaceAndPath("minecraft", "nether_quartz_ore"));
+        nether.add(ResourceLocation.fromNamespaceAndPath("minecraft", "nether_gold_ore"));
+        nether.add(ResourceLocation.fromNamespaceAndPath("minecraft", "glowstone"));
+        nether.add(ResourceLocation.fromNamespaceAndPath("minecraft", "gilded_blackstone"));
+        presets.put("Nether", nether);
+        activePreset = DEFAULT_PRESET;
+    }
+
+    private Set<ResourceLocation> activeBlocksMutable() {
+        return presets.computeIfAbsent(activePreset, k -> new LinkedHashSet<>());
     }
 
     public Mode getMode() {
@@ -141,21 +168,86 @@ public final class TrackerConfig {
         return this.tracersEnabled;
     }
 
+    public String getActivePreset() {
+        return activePreset;
+    }
+
+    public List<String> getPresetNames() {
+        return List.copyOf(presets.keySet());
+    }
+
+    public boolean selectPreset(String name) {
+        String clean = sanitizePresetName(name);
+        if (clean == null) {
+            return false;
+        }
+        presets.computeIfAbsent(clean, k -> new LinkedHashSet<>());
+        this.activePreset = clean;
+        save();
+        return true;
+    }
+
+    public String cyclePreset() {
+        List<String> names = new ArrayList<>(presets.keySet());
+        if (names.isEmpty()) {
+            initDefaultPresets();
+            save();
+            return activePreset;
+        }
+        int idx = names.indexOf(activePreset);
+        activePreset = names.get((idx + 1) % names.size());
+        save();
+        return activePreset;
+    }
+
+    public boolean savePreset(String name) {
+        String clean = sanitizePresetName(name);
+        if (clean == null) {
+            return false;
+        }
+        presets.put(clean, new LinkedHashSet<>(activeBlocksMutable()));
+        this.activePreset = clean;
+        save();
+        return true;
+    }
+
+    public boolean deletePreset(String name) {
+        String clean = sanitizePresetName(name);
+        if (clean == null || !presets.containsKey(clean) || presets.size() <= 1) {
+            return false;
+        }
+        presets.remove(clean);
+        if (clean.equals(activePreset)) {
+            activePreset = presets.keySet().iterator().next();
+        }
+        save();
+        return true;
+    }
+
+    private static String sanitizePresetName(String name) {
+        if (name == null) {
+            return null;
+        }
+        String trimmed = name.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
     public Set<ResourceLocation> getCustomBlocks() {
-        return Collections.unmodifiableSet(customBlocks);
+        return Collections.unmodifiableSet(activeBlocksMutable());
     }
 
     public boolean isCustomBlock(ResourceLocation id) {
-        return customBlocks.contains(id);
+        return activeBlocksMutable().contains(id);
     }
 
     public boolean toggleCustomBlock(ResourceLocation id) {
+        Set<ResourceLocation> active = activeBlocksMutable();
         boolean added;
-        if (customBlocks.contains(id)) {
-            customBlocks.remove(id);
+        if (active.contains(id)) {
+            active.remove(id);
             added = false;
         } else {
-            customBlocks.add(id);
+            active.add(id);
             added = true;
         }
         save();
@@ -163,7 +255,7 @@ public final class TrackerConfig {
     }
 
     public boolean addCustomBlock(ResourceLocation id) {
-        boolean added = customBlocks.add(id);
+        boolean added = activeBlocksMutable().add(id);
         if (added) {
             save();
         }
@@ -171,7 +263,7 @@ public final class TrackerConfig {
     }
 
     public boolean removeCustomBlock(ResourceLocation id) {
-        boolean removed = customBlocks.remove(id);
+        boolean removed = activeBlocksMutable().remove(id);
         if (removed) {
             save();
         }
@@ -179,8 +271,9 @@ public final class TrackerConfig {
     }
 
     public void clearCustomBlocks() {
-        if (!customBlocks.isEmpty()) {
-            customBlocks.clear();
+        Set<ResourceLocation> active = activeBlocksMutable();
+        if (!active.isEmpty()) {
+            active.clear();
             save();
         }
     }
@@ -304,11 +397,12 @@ public final class TrackerConfig {
     }
 
     public boolean isSelectedCustomBlock(BlockState state) {
-        if (state.isAir() || customBlocks.isEmpty()) {
+        Set<ResourceLocation> active = activeBlocksMutable();
+        if (state.isAir() || active.isEmpty()) {
             return false;
         }
         Block block = state.getBlock();
-        return customBlocks.contains(BuiltInRegistries.BLOCK.getKey(block));
+        return active.contains(BuiltInRegistries.BLOCK.getKey(block));
     }
 
     public boolean matches(BlockState state, Mode activeMode) {
@@ -387,15 +481,49 @@ public final class TrackerConfig {
             this.scanRadius = clampRadius(data.scanRadius);
             this.hudEnabled = data.hudEnabled;
             this.tracersEnabled = data.tracersEnabled;
-            this.customBlocks.clear();
-            if (data.customBlocks != null) {
-                for (String entry : data.customBlocks) {
-                    if (entry == null || entry.isBlank()) {
+            if (data.presets != null && !data.presets.isEmpty()) {
+                this.presets.clear();
+                for (Map.Entry<String, List<String>> entry : data.presets.entrySet()) {
+                    String name = sanitizePresetName(entry.getKey());
+                    if (name == null) {
                         continue;
                     }
-                    ResourceLocation parsed = ResourceLocation.tryParse(entry.trim());
-                    if (parsed != null) {
-                        this.customBlocks.add(parsed);
+                    Set<ResourceLocation> set = new LinkedHashSet<>();
+                    if (entry.getValue() != null) {
+                        for (String rawId : entry.getValue()) {
+                            if (rawId == null || rawId.isBlank()) {
+                                continue;
+                            }
+                            ResourceLocation parsed = ResourceLocation.tryParse(rawId.trim());
+                            if (parsed != null) {
+                                set.add(parsed);
+                            }
+                        }
+                    }
+                    this.presets.put(name, set);
+                }
+                if (this.presets.isEmpty()) {
+                    initDefaultPresets();
+                } else {
+                    String loadedActive = sanitizePresetName(data.activePreset);
+                    this.activePreset = (loadedActive != null && this.presets.containsKey(loadedActive))
+                            ? loadedActive
+                            : this.presets.keySet().iterator().next();
+                }
+            } else {
+                // Migrate legacy configs that stored only customBlocks
+                initDefaultPresets();
+                Set<ResourceLocation> def = activeBlocksMutable();
+                def.clear();
+                if (data.customBlocks != null) {
+                    for (String entry : data.customBlocks) {
+                        if (entry == null || entry.isBlank()) {
+                            continue;
+                        }
+                        ResourceLocation parsed = ResourceLocation.tryParse(entry.trim());
+                        if (parsed != null) {
+                            def.add(parsed);
+                        }
                     }
                 }
             }
@@ -432,8 +560,18 @@ public final class TrackerConfig {
         data.scanRadius = this.scanRadius;
         data.hudEnabled = this.hudEnabled;
         data.tracersEnabled = this.tracersEnabled;
-        data.customBlocks = new ArrayList<>(this.customBlocks.size());
-        for (ResourceLocation id : this.customBlocks) {
+        data.activePreset = this.activePreset;
+        data.presets = new LinkedHashMap<>(this.presets.size());
+        for (Map.Entry<String, Set<ResourceLocation>> entry : this.presets.entrySet()) {
+            List<String> ids = new ArrayList<>(entry.getValue().size());
+            for (ResourceLocation id : entry.getValue()) {
+                ids.add(id.toString());
+            }
+            data.presets.put(entry.getKey(), ids);
+        }
+        Set<ResourceLocation> active = activeBlocksMutable();
+        data.customBlocks = new ArrayList<>(active.size());
+        for (ResourceLocation id : active) {
             data.customBlocks.add(id.toString());
         }
         data.oreBlacklist = new ArrayList<>(this.oreBlacklist.size());
@@ -466,6 +604,8 @@ public final class TrackerConfig {
         int scanRadius = DEFAULT_RADIUS;
         boolean hudEnabled = true;
         boolean tracersEnabled = false;
+        String activePreset = DEFAULT_PRESET;
+        Map<String, List<String>> presets = new LinkedHashMap<>();
         List<String> customBlocks = new ArrayList<>();
         List<String> oreBlacklist = new ArrayList<>();
         Map<String, String> colorOverrides = new LinkedHashMap<>();
