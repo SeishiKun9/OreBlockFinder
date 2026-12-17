@@ -27,9 +27,10 @@ class BlockColorResolverTest {
     }
 
     @Test
-    void groupsStoneAndDeepslateOreVariantsTogetherButKeepsCustomBlocksSeparate() {
+    void groupsStoneDeepslateAndCrossModOreVariantsTogetherButKeepsCustomBlocksSeparate() {
         var diamond = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "diamond_ore");
         var deepslateDiamond = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "deepslate_diamond_ore");
+        var moddedDiamond = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("alltheores", "other_diamond_ore");
         var gold = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "gold_ore");
         var chest = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "chest");
         var trappedChest = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "trapped_chest");
@@ -37,6 +38,10 @@ class BlockColorResolverTest {
         assertEquals(
                 BlockColorResolver.veinGroupKey(diamond, true),
                 BlockColorResolver.veinGroupKey(deepslateDiamond, true)
+        );
+        assertEquals(
+                BlockColorResolver.veinGroupKey(diamond, true),
+                BlockColorResolver.veinGroupKey(moddedDiamond, true)
         );
         assertNotEquals(
                 BlockColorResolver.veinGroupKey(diamond, true),

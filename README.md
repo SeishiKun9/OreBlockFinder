@@ -19,4 +19,4 @@ Client-only Minecraft NeoForge 1.21.1 mod that glows vanilla and modded ores, pl
 ```powershell
 .\gradlew.bat test build
 ```
-Output JAR: `build/libs/oretracker-1.0.0.jar`
+Output JAR: `build/libs/oretracker-1.0.2.jar`

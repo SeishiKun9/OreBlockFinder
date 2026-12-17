@@ -324,14 +324,14 @@ public final class BlockColorResolver {
     }
 
     /**
-     * Vein merge key: groups rock/dimension variants of the same ore (e.g. diamond_ore + deepslate_diamond_ore)
-     * into one unified vein, while keeping non-ore custom blocks grouped strictly by block ID.
+     * Vein merge key: groups rock/dimension/cross-mod variants of the same ore (e.g. diamond_ore + deepslate_diamond_ore
+     * or cross-mod iron ores) into one unified vein, while keeping non-ore custom blocks grouped strictly by block ID.
      */
     public static String veinGroupKey(ResourceLocation id, boolean isOre) {
         if (isOre) {
             String stem = extractMaterialStem(id.getPath());
             if (!stem.isEmpty()) {
-                return "ore:" + id.getNamespace() + ":" + stem;
+                return "ore:" + stem;
             }
         }
         return "block:" + id;

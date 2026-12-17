@@ -5,6 +5,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -36,6 +37,7 @@ public final class BlockPickerScreen extends Screen {
     private Button blocksToggleButton;
     private Button radiusButton;
     private Button clearButton;
+    private int shownCount = 0;
 
     public BlockPickerScreen(Screen parent) {
         super(Component.translatable("screen.oretracker.title"));
@@ -56,6 +58,7 @@ public final class BlockPickerScreen extends Screen {
             String modName = modNameCache.computeIfAbsent(modId, BlockPickerScreen::resolveModDisplayName);
             String displayName = block.getName().getString();
             allBlocks.add(new BlockEntryData(
+                    block,
                     id,
                     displayName,
                     modId,
@@ -120,7 +123,7 @@ public final class BlockPickerScreen extends Screen {
     @Override
     protected void init() {
         TrackerConfig config = OreTrackerMod.getConfig();
-        int listWidth = Math.min(380, this.width - 24);
+        int listWidth = Math.min(380, this.width - 36);
         int left = (this.width - listWidth) / 2;
 
         String prevQuery = searchBox != null ? searchBox.getValue() : "";
@@ -149,19 +152,27 @@ public final class BlockPickerScreen extends Screen {
         }).bounds(left + (btnWidth + gap), rowY, btnWidth, 20).build();
         addRenderableWidget(radiusButton);
 
-        ResourceLocation lookedAt = getLookedAtBlockId();
+        Block lookedAtBlock = getLookedAtBlock();
+        ResourceLocation lookedAtId = lookedAtBlock != null ? BuiltInRegistries.BLOCK.getKey(lookedAtBlock) : null;
         Button pickTargetButton = Button.builder(
                 Component.translatable("screen.oretracker.pick_target"),
                 btn -> {
-                    if (lookedAt != null) {
-                        config.toggleCustomBlock(lookedAt);
+                    if (lookedAtId != null) {
+                        config.toggleCustomBlock(lookedAtId);
                         OreTrackerMod.onConfigChanged();
                         rebuildList(searchBox.getValue());
                         clearButton.active = !config.getCustomBlocks().isEmpty();
                     }
                 }
         ).bounds(left + (btnWidth + gap) * 2, rowY, btnWidth, 20).build();
-        pickTargetButton.active = lookedAt != null;
+        pickTargetButton.active = lookedAtId != null;
+        if (lookedAtBlock != null && lookedAtId != null) {
+            pickTargetButton.setTooltip(Tooltip.create(Component.translatable(
+                    "screen.oretracker.pick_target_tooltip",
+                    lookedAtBlock.getName().getString(),
+                    lookedAtId.toString()
+            )));
+        }
         addRenderableWidget(pickTargetButton);
 
         clearButton = Button.builder(
@@ -211,7 +222,20 @@ public final class BlockPickerScreen extends Screen {
             }
         }
 
+        this.shownCount = selected.size() + others.size();
         blockList.replaceEntries(selected, others);
+    }
+
+    private String ellipsize(String text, int maxWidth) {
+        if (maxWidth <= 0 || this.font.width(text) <= maxWidth) {
+            return text;
+        }
+        String ellipsis = "...";
+        int ellipsisWidth = this.font.width(ellipsis);
+        if (maxWidth <= ellipsisWidth) {
+            return ellipsis;
+        }
+        return this.font.plainSubstrByWidth(text, maxWidth - ellipsisWidth) + ellipsis;
     }
 
     private static Component blocksButtonLabel() {
@@ -233,7 +257,7 @@ public final class BlockPickerScreen extends Screen {
         return RADIUS_PRESETS[0];
     }
 
-    private ResourceLocation getLookedAtBlockId() {
+    private Block getLookedAtBlock() {
         Minecraft mc = this.minecraft;
         if (mc == null || mc.level == null || !(mc.hitResult instanceof BlockHitResult bhr)) {
             return null;
@@ -241,17 +265,16 @@ public final class BlockPickerScreen extends Screen {
         if (bhr.getType() != HitResult.Type.BLOCK) {
             return null;
         }
-        Block block = mc.level.getBlockState(bhr.getBlockPos()).getBlock();
-        if (block == Blocks.AIR) {
-            return null;
-        }
-        return BuiltInRegistries.BLOCK.getKey(block);
+        var state = mc.level.getBlockState(bhr.getBlockPos());
+        return state.isAir() ? null : state.getBlock();
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, 8, 0xFFFFFF);
+        int selectedCount = OreTrackerMod.getConfig().getCustomBlocks().size();
+        Component header = Component.translatable("screen.oretracker.header", selectedCount, shownCount);
+        graphics.drawCenteredString(this.font, header, this.width / 2, 8, 0xFFFFFF);
     }
 
     @Override
@@ -267,6 +290,7 @@ public final class BlockPickerScreen extends Screen {
     }
 
     private record BlockEntryData(
+            Block block,
             ResourceLocation id,
             String displayName,
             String modId,
@@ -301,6 +325,12 @@ public final class BlockPickerScreen extends Screen {
             return rowWidth;
         }
 
+        @Override
+        protected int getScrollbarPosition() {
+            // Place scrollbar cleanly outside the right edge of the wider row list
+            return this.width / 2 + this.rowWidth / 2 + 6;
+        }
+
         final class Entry extends ObjectSelectionList.Entry<Entry> {
             private final BlockEntryData data;
 
@@ -320,15 +350,21 @@ public final class BlockPickerScreen extends Screen {
                     graphics.fill(left, top, left + width, top + height - 2, 0x22FFFFFF);
                 }
 
-                int swatchColor = 0xFF000000 | BlockColorResolver.colorFor(BuiltInRegistries.BLOCK.get(data.id));
+                // 1px light border keeps dark/black swatches (e.g. coal ore, obsidian) clearly visible
+                graphics.fill(left + 3, top + 4, left + 17, top + 18, 0x88CCCCCC);
+                int swatchColor = 0xFF000000 | BlockColorResolver.colorFor(data.block);
                 graphics.fill(left + 4, top + 5, left + 16, top + 17, swatchColor);
 
-                graphics.drawString(font, data.displayName, left + 22, top + 3, 0xFFFFFF, false);
-                String subtitle = data.modName + "  \u2022  " + data.id;
-                graphics.drawString(font, subtitle, left + 22, top + 13, 0xAAAAAA, false);
+                String badge = "[ON]";
+                int rightReserve = selected ? font.width(badge) + 12 : 6;
+                int maxTextWidth = Math.max(40, width - 22 - rightReserve);
+
+                String titleText = ellipsize(data.displayName, maxTextWidth);
+                String subtitleText = ellipsize(data.modName + "  \u2022  " + data.id, maxTextWidth);
+                graphics.drawString(font, titleText, left + 22, top + 3, 0xFFFFFF, false);
+                graphics.drawString(font, subtitleText, left + 22, top + 13, 0xAAAAAA, false);
 
                 if (selected) {
-                    String badge = "[ON]";
                     int badgeWidth = font.width(badge);
                     graphics.drawString(font, badge, left + width - badgeWidth - 6, top + 8, 0x55FF55, false);
                 }
@@ -341,6 +377,8 @@ public final class BlockPickerScreen extends Screen {
                     config.toggleCustomBlock(data.id);
                     OreTrackerMod.onConfigChanged();
                     clearButton.active = !config.getCustomBlocks().isEmpty();
+                    // Keep search box focused so the user can keep typing right after toggling a block
+                    BlockPickerScreen.this.setFocused(searchBox);
                     return true;
                 }
                 return false;
