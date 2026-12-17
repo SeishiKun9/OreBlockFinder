@@ -184,6 +184,8 @@ class TrackerConfigTest {
         assertEquals("0m", ModeHudOverlay.formatDistance(0));
         assertEquals("14m", ModeHudOverlay.formatDistance(196));
         assertEquals("5m", ModeHudOverlay.formatDistance(24.9));
+        assertEquals("Short", ModeHudOverlay.truncateLabel("Short", 14));
+        assertEquals("Very Long M...", ModeHudOverlay.truncateLabel("Very Long Modded Block Name", 14));
     }
 
     @Test

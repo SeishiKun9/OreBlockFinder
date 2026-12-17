@@ -107,7 +107,12 @@ public final class BlockScanner {
         List<long[]> chunkCoords = new ArrayList<>((chunkRadius * 2 + 1) * (chunkRadius * 2 + 1));
         for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
             for (int dz = -chunkRadius; dz <= chunkRadius; dz++) {
-                chunkCoords.add(new long[]{originChunkX + dx, originChunkZ + dz, (long) dx * dx + (long) dz * dz});
+                int cx = originChunkX + dx;
+                int cz = originChunkZ + dz;
+                // Sort by exact player-to-chunk-center distance so nearby adjacent chunks near borders scan first
+                long distX = (cx * 16L + 8L) - origin.getX();
+                long distZ = (cz * 16L + 8L) - origin.getZ();
+                chunkCoords.add(new long[]{cx, cz, distX * distX + distZ * distZ});
             }
         }
         chunkCoords.sort(Comparator.comparingLong(c -> c[2]));
@@ -200,7 +205,7 @@ public final class BlockScanner {
             }
         }
 
-        this.mesh = VeinMeshBuilder.build(found);
+        this.mesh = VeinMeshBuilder.build(found, origin);
         this.nearest = closest;
     }
 }

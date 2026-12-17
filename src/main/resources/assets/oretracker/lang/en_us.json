@@ -38,7 +38,7 @@
   "command.oretracker.removed": "Ore Tracker: Removed %s",
   "command.oretracker.not_found": "Ore Tracker: %s was not tracked",
   "command.oretracker.cleared": "Ore Tracker: Cleared custom blocks",
-  "command.oretracker.list": "Ore Tracker | Highlight: %s | Mode: %s | Radius: %s | Custom: %s",
+  "command.oretracker.list": "Ore Tracker | Glow: %s | Mode: %s | Preset: %s | Radius: %s | Hidden Ores: %s | Blocks: %s",
   "command.oretracker.radius": "Ore Tracker: Scan radius set to %s blocks",
   "command.oretracker.color_set": "Ore Tracker: Set %s color to %s",
   "command.oretracker.color_auto": "Ore Tracker: Reset %s color to Auto (sprite)",

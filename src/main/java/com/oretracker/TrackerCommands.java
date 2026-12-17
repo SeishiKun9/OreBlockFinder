@@ -121,7 +121,9 @@ public final class TrackerCommands {
                                             "command.oretracker.list",
                                             OreTrackerMod.isHighlightActive() ? "ON" : "OFF",
                                             modeLabel,
+                                            config.getActivePreset(),
                                             config.getScanRadius(),
+                                            config.getOreBlacklist().size(),
                                             blocks
                                     ),
                                     false
@@ -181,9 +183,12 @@ public final class TrackerCommands {
                         .then(Commands.literal("ignore")
                                 .then(Commands.argument("block", BlockStateArgument.block(buildContext))
                                         .executes(ctx -> {
-                                            ResourceLocation id = BuiltInRegistries.BLOCK.getKey(
-                                                    BlockStateArgument.getBlock(ctx, "block").getState().getBlock()
-                                            );
+                                            var state = BlockStateArgument.getBlock(ctx, "block").getState();
+                                            if (state.isAir()) {
+                                                ctx.getSource().sendFailure(Component.translatable("command.oretracker.invalid_air"));
+                                                return 0;
+                                            }
+                                            ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
                                             OreTrackerMod.getConfig().blacklistOre(id);
                                             OreTrackerMod.onConfigChanged();
                                             ctx.getSource().sendSuccess(

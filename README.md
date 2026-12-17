@@ -26,4 +26,4 @@ Client-only Minecraft NeoForge 1.21.1 mod that glows the outer edges of vanilla 
 ```powershell
 .\gradlew.bat test build
 ```
-Output JAR: `build/libs/oretracker-1.1.1.jar`
+Output JAR: `build/libs/oretracker-1.1.3.jar`
