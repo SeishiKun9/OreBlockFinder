@@ -12,8 +12,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Vector3f;
 
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.OptionalDouble;
 
@@ -83,24 +81,16 @@ public final class HighlightRenderer {
 
     private static void renderTracers(PoseStack.Pose pose, MultiBufferSource.BufferSource bufferSource,
                                       Vec3 cam, Vector3f look, List<VeinMeshBuilder.VeinCenter> centers) {
-        List<VeinMeshBuilder.VeinCenter> nearest = centers;
-        if (centers.size() > MAX_TRACERS) {
-            nearest = new ArrayList<>(centers);
-            nearest.sort(Comparator.comparingDouble(c -> {
-                double dx = c.x() - cam.x;
-                double dy = c.y() - cam.y;
-                double dz = c.z() - cam.z;
-                return dx * dx + dy * dy + dz * dz;
-            }));
-            nearest = nearest.subList(0, MAX_TRACERS);
-        }
+        // centers are pre-sorted nearest-first during scan(), avoiding per-frame allocations and sorting
+        int count = Math.min(centers.size(), MAX_TRACERS);
 
         float sx = look.x() * 0.5f;
         float sy = look.y() * 0.5f;
         float sz = look.z() * 0.5f;
         VertexConsumer tracerConsumer = bufferSource.getBuffer(THROUGH_WALL_TRACERS);
 
-        for (VeinMeshBuilder.VeinCenter c : nearest) {
+        for (int i = 0; i < count; i++) {
+            VeinMeshBuilder.VeinCenter c = centers.get(i);
             float tx = (float) (c.x() - cam.x);
             float ty = (float) (c.y() - cam.y);
             float tz = (float) (c.z() - cam.z);

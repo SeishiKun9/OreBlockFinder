@@ -113,4 +113,18 @@ class VeinMeshBuilderTest {
         assertTrue(mesh.edges().stream().anyMatch(e -> e.rgb() == 0xFFFFFF));
         assertTrue(mesh.edges().stream().anyMatch(e -> e.rgb() == 0x16161A));
     }
+
+    @Test
+    void preSortsVeinCentersNearestFirstToScanOrigin() {
+        VeinMeshBuilder.VeinMesh mesh = VeinMeshBuilder.build(List.of(
+                new VeinMeshBuilder.ScannedBlock(new BlockPos(30, 0, 0), "ore:diamond", 0x00E5FF),
+                new VeinMeshBuilder.ScannedBlock(new BlockPos(2, 0, 0), "ore:gold", 0xFFD600),
+                new VeinMeshBuilder.ScannedBlock(new BlockPos(12, 0, 0), "ore:iron", 0xE6C9A8)
+        ), new BlockPos(0, 0, 0));
+
+        assertEquals(3, mesh.veinCenters().size());
+        assertEquals(0xFFD600, mesh.veinCenters().get(0).rgb());
+        assertEquals(0xE6C9A8, mesh.veinCenters().get(1).rgb());
+        assertEquals(0x00E5FF, mesh.veinCenters().get(2).rgb());
+    }
 }

@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -63,6 +64,10 @@ public final class VeinMeshBuilder {
     private record GroupKey(String veinKey, int rgb) {}
 
     public static VeinMesh build(List<ScannedBlock> blocks) {
+        return build(blocks, null);
+    }
+
+    public static VeinMesh build(List<ScannedBlock> blocks, BlockPos sortOrigin) {
         if (blocks.isEmpty()) {
             return VeinMesh.EMPTY;
         }
@@ -148,6 +153,18 @@ public final class VeinMeshBuilder {
 
             // Compute one centroid per connected vein cluster for clean tracer lines
             computeConnectedCentroids(occupied, rgb, veinCenters);
+        }
+
+        if (sortOrigin != null && veinCenters.size() > 1) {
+            double ox = sortOrigin.getX() + 0.5;
+            double oy = sortOrigin.getY() + 0.5;
+            double oz = sortOrigin.getZ() + 0.5;
+            veinCenters.sort(Comparator.comparingDouble(c -> {
+                double dx = c.x() - ox;
+                double dy = c.y() - oy;
+                double dz = c.z() - oz;
+                return dx * dx + dy * dy + dz * dz;
+            }));
         }
 
         return new VeinMesh(mergedEdges, veinCenters);
