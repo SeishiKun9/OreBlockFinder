@@ -3,6 +3,7 @@ package com.oretracker;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -118,6 +119,44 @@ public final class TrackerCommands {
                                             );
                                             return Command.SINGLE_SUCCESS;
                                         })))
+                        .then(Commands.literal("color")
+                                .then(Commands.argument("block", BlockStateArgument.block(buildContext))
+                                        .then(Commands.literal("auto").executes(ctx -> {
+                                            ResourceLocation id = BuiltInRegistries.BLOCK.getKey(
+                                                    BlockStateArgument.getBlock(ctx, "block").getState().getBlock()
+                                            );
+                                            OreTrackerMod.getConfig().setColorOverride(id, null);
+                                            OreTrackerMod.onConfigChanged();
+                                            ctx.getSource().sendSuccess(
+                                                    () -> Component.translatable("command.oretracker.color_auto", id.toString()),
+                                                    false
+                                            );
+                                            return Command.SINGLE_SUCCESS;
+                                        }))
+                                        .then(Commands.argument("hex", StringArgumentType.word()).executes(ctx -> {
+                                            ResourceLocation id = BuiltInRegistries.BLOCK.getKey(
+                                                    BlockStateArgument.getBlock(ctx, "block").getState().getBlock()
+                                            );
+                                            String rawHex = StringArgumentType.getString(ctx, "hex");
+                                            Integer rgb = TrackerConfig.parseHexColor(rawHex);
+                                            if (rgb == null) {
+                                                ctx.getSource().sendFailure(
+                                                        Component.translatable("command.oretracker.color_invalid", rawHex)
+                                                );
+                                                return 0;
+                                            }
+                                            OreTrackerMod.getConfig().setColorOverride(id, rgb);
+                                            OreTrackerMod.onConfigChanged();
+                                            ctx.getSource().sendSuccess(
+                                                    () -> Component.translatable(
+                                                            "command.oretracker.color_set",
+                                                            id.toString(),
+                                                            TrackerConfig.formatHexColor(rgb)
+                                                    ),
+                                                    false
+                                            );
+                                            return Command.SINGLE_SUCCESS;
+                                        }))))
         );
     }
 }

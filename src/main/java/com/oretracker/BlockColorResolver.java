@@ -77,6 +77,13 @@ public final class BlockColorResolver {
     public static int colorFor(BlockState state) {
         Block block = state.getBlock();
         ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
+        TrackerConfig cfg = OreTrackerMod.getConfig();
+        if (cfg != null) {
+            Integer override = cfg.getColorOverride(id);
+            if (override != null) {
+                return override;
+            }
+        }
         return CACHE.computeIfAbsent(id, key -> computeColor(state, block, key));
     }
 
