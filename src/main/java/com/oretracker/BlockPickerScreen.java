@@ -1,0 +1,355 @@
+package com.oretracker;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.neoforged.fml.ModList;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Searchable list of every registered block (vanilla + all installed mods).
+ * Search by specific block name/ID, or mention a mod name/ID (or @mod) to list all blocks in that mod.
+ */
+public final class BlockPickerScreen extends Screen {
+    private static final int[] RADIUS_PRESETS = {16, 24, 32, 48, 64};
+
+    private final Screen parent;
+    private final List<BlockEntryData> allBlocks = new ArrayList<>();
+    private EditBox searchBox;
+    private BlockListWidget blockList;
+    private Button blocksToggleButton;
+    private Button radiusButton;
+    private Button clearButton;
+
+    public BlockPickerScreen(Screen parent) {
+        super(Component.translatable("screen.oretracker.title"));
+        this.parent = parent;
+        loadAllBlocks();
+    }
+
+    private void loadAllBlocks() {
+        allBlocks.clear();
+        Map<String, String> modNameCache = new HashMap<>();
+
+        for (Block block : BuiltInRegistries.BLOCK) {
+            if (block == Blocks.AIR || block == Blocks.CAVE_AIR || block == Blocks.VOID_AIR) {
+                continue;
+            }
+            ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
+            String modId = id.getNamespace();
+            String modName = modNameCache.computeIfAbsent(modId, BlockPickerScreen::resolveModDisplayName);
+            String displayName = block.getName().getString();
+            allBlocks.add(new BlockEntryData(
+                    id,
+                    displayName,
+                    modId,
+                    modName,
+                    displayName.toLowerCase(Locale.ROOT),
+                    modId.toLowerCase(Locale.ROOT),
+                    modName.toLowerCase(Locale.ROOT),
+                    id.toString().toLowerCase(Locale.ROOT)
+            ));
+        }
+        allBlocks.sort(Comparator.comparing(e -> e.displayName, String.CASE_INSENSITIVE_ORDER));
+    }
+
+    private static String resolveModDisplayName(String modId) {
+        if ("minecraft".equals(modId)) {
+            return "Minecraft";
+        }
+        return ModList.get()
+                .getModContainerById(modId)
+                .map(c -> c.getModInfo().getDisplayName())
+                .orElse(modId);
+    }
+
+    /**
+     * Matches either a specific block (by display name or registry ID) or a mod (by display name or mod ID).
+     * Prefixing with '@' restricts matching strictly to the mod name / mod ID.
+     */
+    public static boolean matchesQuery(String rawQuery, String displayNameLower, String modIdLower,
+                                       String modNameLower, String fullIdLower) {
+        if (rawQuery == null || rawQuery.isBlank()) {
+            return true;
+        }
+        String trimmed = rawQuery.trim().toLowerCase(Locale.ROOT);
+        boolean modOnly = trimmed.startsWith("@");
+        if (modOnly) {
+            trimmed = trimmed.substring(1).trim();
+            if (trimmed.isEmpty()) {
+                return true;
+            }
+        }
+
+        String[] tokens = trimmed.split("\\s+");
+        for (String token : tokens) {
+            if (token.isEmpty()) {
+                continue;
+            }
+            boolean matchesMod = modIdLower.contains(token) || modNameLower.contains(token);
+            if (modOnly) {
+                if (!matchesMod) {
+                    return false;
+                }
+            } else {
+                boolean matchesBlock = displayNameLower.contains(token) || fullIdLower.contains(token);
+                if (!matchesMod && !matchesBlock) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    @Override
+    protected void init() {
+        TrackerConfig config = OreTrackerMod.getConfig();
+        int listWidth = Math.min(380, this.width - 24);
+        int left = (this.width - listWidth) / 2;
+
+        String prevQuery = searchBox != null ? searchBox.getValue() : "";
+        searchBox = new EditBox(this.font, left, 24, listWidth, 20, Component.translatable("screen.oretracker.search"));
+        searchBox.setHint(Component.translatable("screen.oretracker.search_hint"));
+        searchBox.setMaxLength(100);
+        searchBox.setValue(prevQuery);
+        searchBox.setResponder(this::rebuildList);
+        addRenderableWidget(searchBox);
+
+        int gap = 4;
+        int rowY = 48;
+        int btnWidth = (listWidth - gap * 3) / 4;
+
+        blocksToggleButton = Button.builder(blocksButtonLabel(), btn -> {
+            OreTrackerMod.toggleBlocksActive();
+            btn.setMessage(blocksButtonLabel());
+        }).bounds(left, rowY, btnWidth, 20).build();
+        addRenderableWidget(blocksToggleButton);
+
+        radiusButton = Button.builder(radiusButtonLabel(config), btn -> {
+            int next = nextRadiusPreset(config.getScanRadius());
+            config.setScanRadius(next);
+            OreTrackerMod.onConfigChanged();
+            btn.setMessage(radiusButtonLabel(config));
+        }).bounds(left + (btnWidth + gap), rowY, btnWidth, 20).build();
+        addRenderableWidget(radiusButton);
+
+        ResourceLocation lookedAt = getLookedAtBlockId();
+        Button pickTargetButton = Button.builder(
+                Component.translatable("screen.oretracker.pick_target"),
+                btn -> {
+                    if (lookedAt != null) {
+                        config.toggleCustomBlock(lookedAt);
+                        OreTrackerMod.onConfigChanged();
+                        rebuildList(searchBox.getValue());
+                        clearButton.active = !config.getCustomBlocks().isEmpty();
+                    }
+                }
+        ).bounds(left + (btnWidth + gap) * 2, rowY, btnWidth, 20).build();
+        pickTargetButton.active = lookedAt != null;
+        addRenderableWidget(pickTargetButton);
+
+        clearButton = Button.builder(
+                Component.translatable("screen.oretracker.clear"),
+                btn -> {
+                    config.clearCustomBlocks();
+                    OreTrackerMod.onConfigChanged();
+                    rebuildList(searchBox.getValue());
+                    btn.active = false;
+                }
+        ).bounds(left + (btnWidth + gap) * 3, rowY, listWidth - (btnWidth + gap) * 3, 20).build();
+        clearButton.active = !config.getCustomBlocks().isEmpty();
+        addRenderableWidget(clearButton);
+
+        int listTop = 74;
+        int listBottom = this.height - 34;
+        int listHeight = Math.max(40, listBottom - listTop);
+        blockList = new BlockListWidget(this.minecraft, this.width, listHeight, listTop, 26, listWidth);
+        addRenderableWidget(blockList);
+
+        addRenderableWidget(Button.builder(
+                Component.translatable("gui.done"),
+                btn -> onClose()
+        ).bounds(this.width / 2 - 75, this.height - 26, 150, 20).build());
+
+        rebuildList(prevQuery);
+        setInitialFocus(searchBox);
+    }
+
+    private void rebuildList(String query) {
+        if (blockList == null) {
+            return;
+        }
+        TrackerConfig config = OreTrackerMod.getConfig();
+
+        List<BlockEntryData> selected = new ArrayList<>();
+        List<BlockEntryData> others = new ArrayList<>();
+
+        for (BlockEntryData entry : allBlocks) {
+            if (!matchesQuery(query, entry.displayNameLower, entry.modIdLower, entry.modNameLower, entry.fullIdLower)) {
+                continue;
+            }
+            if (config.isCustomBlock(entry.id)) {
+                selected.add(entry);
+            } else {
+                others.add(entry);
+            }
+        }
+
+        blockList.replaceEntries(selected, others);
+    }
+
+    private static Component blocksButtonLabel() {
+        return Component.translatable(
+                OreTrackerMod.isBlocksActive() ? "screen.oretracker.blocks_on" : "screen.oretracker.blocks_off"
+        );
+    }
+
+    private static Component radiusButtonLabel(TrackerConfig config) {
+        return Component.translatable("screen.oretracker.radius", config.getScanRadius());
+    }
+
+    private static int nextRadiusPreset(int current) {
+        for (int preset : RADIUS_PRESETS) {
+            if (preset > current) {
+                return preset;
+            }
+        }
+        return RADIUS_PRESETS[0];
+    }
+
+    private ResourceLocation getLookedAtBlockId() {
+        Minecraft mc = this.minecraft;
+        if (mc == null || mc.level == null || !(mc.hitResult instanceof BlockHitResult bhr)) {
+            return null;
+        }
+        if (bhr.getType() != HitResult.Type.BLOCK) {
+            return null;
+        }
+        Block block = mc.level.getBlockState(bhr.getBlockPos()).getBlock();
+        if (block == Blocks.AIR) {
+            return null;
+        }
+        return BuiltInRegistries.BLOCK.getKey(block);
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        graphics.drawCenteredString(this.font, this.title, this.width / 2, 8, 0xFFFFFF);
+    }
+
+    @Override
+    public void onClose() {
+        if (this.minecraft != null) {
+            this.minecraft.setScreen(this.parent);
+        }
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    private record BlockEntryData(
+            ResourceLocation id,
+            String displayName,
+            String modId,
+            String modName,
+            String displayNameLower,
+            String modIdLower,
+            String modNameLower,
+            String fullIdLower
+    ) {}
+
+    private final class BlockListWidget extends ObjectSelectionList<BlockListWidget.Entry> {
+        private final int rowWidth;
+
+        BlockListWidget(Minecraft mc, int width, int height, int y, int itemHeight, int rowWidth) {
+            super(mc, width, height, y, itemHeight);
+            this.rowWidth = rowWidth;
+        }
+
+        void replaceEntries(List<BlockEntryData> selected, List<BlockEntryData> others) {
+            this.clearEntries();
+            for (BlockEntryData data : selected) {
+                this.addEntry(new Entry(data));
+            }
+            for (BlockEntryData data : others) {
+                this.addEntry(new Entry(data));
+            }
+            this.setScrollAmount(0);
+        }
+
+        @Override
+        public int getRowWidth() {
+            return rowWidth;
+        }
+
+        final class Entry extends ObjectSelectionList.Entry<Entry> {
+            private final BlockEntryData data;
+
+            Entry(BlockEntryData data) {
+                this.data = data;
+            }
+
+            @Override
+            public void render(GuiGraphics graphics, int index, int top, int left, int width, int height,
+                               int mouseX, int mouseY, boolean hovering, float partialTick) {
+                TrackerConfig config = OreTrackerMod.getConfig();
+                boolean selected = config.isCustomBlock(data.id);
+
+                if (selected) {
+                    graphics.fill(left, top, left + width, top + height - 2, 0x4433CC66);
+                } else if (hovering) {
+                    graphics.fill(left, top, left + width, top + height - 2, 0x22FFFFFF);
+                }
+
+                int swatchColor = 0xFF000000 | BlockColorResolver.colorFor(BuiltInRegistries.BLOCK.get(data.id));
+                graphics.fill(left + 4, top + 5, left + 16, top + 17, swatchColor);
+
+                graphics.drawString(font, data.displayName, left + 22, top + 3, 0xFFFFFF, false);
+                String subtitle = data.modName + "  \u2022  " + data.id;
+                graphics.drawString(font, subtitle, left + 22, top + 13, 0xAAAAAA, false);
+
+                if (selected) {
+                    String badge = "[ON]";
+                    int badgeWidth = font.width(badge);
+                    graphics.drawString(font, badge, left + width - badgeWidth - 6, top + 8, 0x55FF55, false);
+                }
+            }
+
+            @Override
+            public boolean mouseClicked(double mouseX, double mouseY, int button) {
+                if (button == 0) {
+                    TrackerConfig config = OreTrackerMod.getConfig();
+                    config.toggleCustomBlock(data.id);
+                    OreTrackerMod.onConfigChanged();
+                    clearButton.active = !config.getCustomBlocks().isEmpty();
+                    return true;
+                }
+                return false;
+            }
+
+            @Override
+            public Component getNarration() {
+                return Component.literal(data.displayName + " (" + data.modName + ", " + data.id + ")");
+            }
+        }
+    }
+}
