@@ -18,17 +18,21 @@ class VeinMeshBuilderTest {
     }
 
     @Test
-    void twoAdjacentSameBlocksMergeIntoOneEdgeOutline() {
+    void twoAdjacentSameBlocksMergeIntoTwelveCleanEdges() {
         VeinMeshBuilder.VeinMesh mesh = VeinMeshBuilder.build(List.of(
                 new VeinMeshBuilder.ScannedBlock(new BlockPos(0, 64, 0), "ore:diamond", 0x00E5FF),
                 new VeinMeshBuilder.ScannedBlock(new BlockPos(1, 64, 0), "ore:diamond", 0x00E5FF)
         ));
-        // 4 shared interior seam edges culled -> 16 unit segments along the 12 outer edges
-        assertEquals(16, mesh.edges().size());
+        // Collinear X segments merge into 4 length-2 edges -> 12 total outer edges for a 2x1x1 vein
+        assertEquals(12, mesh.edges().size());
+        long lengthTwoEdges = mesh.edges().stream()
+                .filter(e -> (e.x2() - e.x1()) == 2)
+                .count();
+        assertEquals(4, lengthTwoEdges);
     }
 
     @Test
-    void twoByTwoByTwoClusterFormsOneBigHollowEdgeOutline() {
+    void twoByTwoByTwoClusterFormsOneBigTwelveEdgeOutline() {
         List<VeinMeshBuilder.ScannedBlock> cube = List.of(
                 new VeinMeshBuilder.ScannedBlock(new BlockPos(0, 0, 0), "ore:zinc", 0x55FFAA),
                 new VeinMeshBuilder.ScannedBlock(new BlockPos(1, 0, 0), "ore:zinc", 0x55FFAA),
@@ -40,8 +44,24 @@ class VeinMeshBuilderTest {
                 new VeinMeshBuilder.ScannedBlock(new BlockPos(1, 1, 1), "ore:zinc", 0x55FFAA)
         );
         VeinMeshBuilder.VeinMesh mesh = VeinMeshBuilder.build(cube);
-        // 12 outer edges * 2 segments each = 24 segments, zero internal/coplanar grid lines
-        assertEquals(24, mesh.edges().size());
+        // Entire 2x2x2 vein collapses to exactly 12 clean outer edges of length 2
+        assertEquals(12, mesh.edges().size());
+        assertTrue(mesh.edges().stream().allMatch(e ->
+                (e.x2() - e.x1()) + (e.y2() - e.y1()) + (e.z2() - e.z1()) == 2));
+    }
+
+    @Test
+    void diagonallyTouchingBlocksDoNotEmitDuplicateSharedEdge() {
+        VeinMeshBuilder.VeinMesh mesh = VeinMeshBuilder.build(List.of(
+                new VeinMeshBuilder.ScannedBlock(new BlockPos(0, 0, 0), "ore:iron", 0xE6C9A8),
+                new VeinMeshBuilder.ScannedBlock(new BlockPos(1, 1, 0), "ore:iron", 0xE6C9A8)
+        ));
+        // 24 unit edges - 1 deduplicated shared Z edge - 4 merged collinear X/Y pairs = 19 clean edges
+        assertEquals(19, mesh.edges().size());
+        long sharedCount = mesh.edges().stream()
+                .filter(e -> e.x1() == 1 && e.y1() == 1 && e.z1() == 0 && e.x2() == 1 && e.y2() == 1 && e.z2() == 1)
+                .count();
+        assertEquals(1, sharedCount);
     }
 
     @Test

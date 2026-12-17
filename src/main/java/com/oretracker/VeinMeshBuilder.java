@@ -12,8 +12,9 @@ import java.util.Set;
 
 /**
  * Merges adjacent blocks of the same vein/type into an edge-only outer-hull outline:
- * flat coplanar seams and interior edges are culled so only the glowing outer edges
- * of single blocks and clustered veins are drawn.
+ * - Culls interior and coplanar flat-face grid lines.
+ * - Deduplicates shared edges on diagonally-touching blocks.
+ * - Merges collinear contiguous unit segments into single clean edge spans.
  */
 public final class VeinMeshBuilder {
     private VeinMeshBuilder() {}
@@ -30,24 +31,26 @@ public final class VeinMeshBuilder {
         }
     }
 
-    // 12 edge descriptors: {d1x,d1y,d1z, d2x,d2y,d2z, x1,y1,z1, x2,y2,z2}
+    // 12 edge descriptors: {axis (0=X,1=Y,2=Z), d1x,d1y,d1z, d2x,d2y,d2z, x1,y1,z1}
     private static final int[][] EDGES = {
-            // Along X
-            { 0, -1,  0,  0,  0, -1,  0, 0, 0,  1, 0, 0},
-            { 0,  1,  0,  0,  0, -1,  0, 1, 0,  1, 1, 0},
-            { 0, -1,  0,  0,  0,  1,  0, 0, 1,  1, 0, 1},
-            { 0,  1,  0,  0,  0,  1,  0, 1, 1,  1, 1, 1},
-            // Along Y
-            {-1,  0,  0,  0,  0, -1,  0, 0, 0,  0, 1, 0},
-            { 1,  0,  0,  0,  0, -1,  1, 0, 0,  1, 1, 0},
-            {-1,  0,  0,  0,  0,  1,  0, 0, 1,  0, 1, 1},
-            { 1,  0,  0,  0,  0,  1,  1, 0, 1,  1, 1, 1},
-            // Along Z
-            {-1,  0,  0,  0, -1,  0,  0, 0, 0,  0, 0, 1},
-            { 1,  0,  0,  0, -1,  0,  1, 0, 0,  1, 0, 1},
-            {-1,  0,  0,  0,  1,  0,  0, 1, 0,  0, 1, 1},
-            { 1,  0,  0,  0,  1,  0,  1, 1, 0,  1, 1, 1},
+            // Along X (span x -> x+1 at fixed y,z)
+            {0,  0, -1,  0,  0,  0, -1,  0, 0, 0},
+            {0,  0,  1,  0,  0,  0, -1,  0, 1, 0},
+            {0,  0, -1,  0,  0,  0,  1,  0, 0, 1},
+            {0,  0,  1,  0,  0,  0,  1,  0, 1, 1},
+            // Along Y (span y -> y+1 at fixed x,z)
+            {1, -1,  0,  0,  0,  0, -1,  0, 0, 0},
+            {1,  1,  0,  0,  0,  0, -1,  1, 0, 0},
+            {1, -1,  0,  0,  0,  0,  1,  0, 0, 1},
+            {1,  1,  0,  0,  0,  0,  1,  1, 0, 1},
+            // Along Z (span z -> z+1 at fixed x,y)
+            {2, -1,  0,  0,  0, -1,  0,  0, 0, 0},
+            {2,  1,  0,  0,  0, -1,  0,  1, 0, 0},
+            {2, -1,  0,  0,  0,  1,  0,  0, 1, 0},
+            {2,  1,  0,  0,  0,  1,  0,  1, 1, 0},
     };
+
+    private record LineTrack(int axis, int fixedA, int fixedB) {}
 
     public static VeinMesh build(List<ScannedBlock> blocks) {
         if (blocks.isEmpty()) {
@@ -60,12 +63,15 @@ public final class VeinMeshBuilder {
             g.positions.add(b.pos());
         }
 
-        List<EdgeLine> edges = new ArrayList<>();
+        List<EdgeLine> mergedEdges = new ArrayList<>();
         BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
 
         for (Group group : groups.values()) {
             Set<BlockPos> occupied = group.positions;
             int rgb = group.rgb;
+
+            // Group unit edge start coordinates by (axis, fixedA, fixedB) to deduplicate & merge collinear runs
+            Map<LineTrack, Set<Integer>> tracks = new HashMap<>();
 
             for (BlockPos pos : occupied) {
                 int x = pos.getX();
@@ -73,31 +79,71 @@ public final class VeinMeshBuilder {
                 int z = pos.getZ();
 
                 for (int[] e : EDGES) {
-                    probe.set(x + e[0], y + e[1], z + e[2]);
+                    probe.set(x + e[1], y + e[2], z + e[3]);
                     boolean hasA = occupied.contains(probe);
 
-                    probe.set(x + e[3], y + e[4], z + e[5]);
+                    probe.set(x + e[4], y + e[5], z + e[6]);
                     boolean hasB = occupied.contains(probe);
 
                     // Draw outer convex edges (!hasA && !hasB) and concave L-creases (hasA && hasB && !hasDiag)
                     boolean drawEdge = !hasA && !hasB;
                     if (!drawEdge && hasA && hasB) {
-                        probe.set(x + e[0] + e[3], y + e[1] + e[4], z + e[2] + e[5]);
+                        probe.set(x + e[1] + e[4], y + e[2] + e[5], z + e[3] + e[6]);
                         drawEdge = !occupied.contains(probe);
                     }
 
                     if (drawEdge) {
-                        edges.add(new EdgeLine(
-                                x + e[6], y + e[7], z + e[8],
-                                x + e[9], y + e[10], z + e[11],
-                                rgb
-                        ));
+                        int axis = e[0];
+                        int sx = x + e[7];
+                        int sy = y + e[8];
+                        int sz = z + e[9];
+                        LineTrack track;
+                        int startCoord;
+                        if (axis == 0) {
+                            track = new LineTrack(0, sy, sz);
+                            startCoord = sx;
+                        } else if (axis == 1) {
+                            track = new LineTrack(1, sx, sz);
+                            startCoord = sy;
+                        } else {
+                            track = new LineTrack(2, sx, sy);
+                            startCoord = sz;
+                        }
+                        tracks.computeIfAbsent(track, k -> new HashSet<>()).add(startCoord);
                     }
                 }
             }
+
+            for (Map.Entry<LineTrack, Set<Integer>> entry : tracks.entrySet()) {
+                LineTrack track = entry.getKey();
+                List<Integer> starts = new ArrayList<>(entry.getValue());
+                Collections.sort(starts);
+
+                int runStart = starts.get(0);
+                int runEnd = runStart + 1;
+                for (int i = 1; i < starts.size(); i++) {
+                    int s = starts.get(i);
+                    if (s == runEnd) {
+                        runEnd++;
+                    } else {
+                        mergedEdges.add(createEdge(track, runStart, runEnd, rgb));
+                        runStart = s;
+                        runEnd = s + 1;
+                    }
+                }
+                mergedEdges.add(createEdge(track, runStart, runEnd, rgb));
+            }
         }
 
-        return new VeinMesh(edges);
+        return new VeinMesh(mergedEdges);
+    }
+
+    private static EdgeLine createEdge(LineTrack track, int start, int end, int rgb) {
+        return switch (track.axis) {
+            case 0 -> new EdgeLine(start, track.fixedA, track.fixedB, end, track.fixedA, track.fixedB, rgb);
+            case 1 -> new EdgeLine(track.fixedA, start, track.fixedB, track.fixedA, end, track.fixedB, rgb);
+            default -> new EdgeLine(track.fixedA, track.fixedB, start, track.fixedA, track.fixedB, end, rgb);
+        };
     }
 
     private static final class Group {

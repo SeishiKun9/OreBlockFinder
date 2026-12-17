@@ -206,6 +206,8 @@ public final class BlockColorResolver {
 
         RandomSource rand = RandomSource.create(42L);
         List<BakedQuad> quads = model.getQuads(null, null, rand, ModelData.EMPTY, null);
+        // Prefer tinted overlay quad when present (handles modded ingots/gems with tinted templates)
+        Integer firstUntinted = null;
         for (BakedQuad quad : quads) {
             int[] pixels = readSpritePixels(quad.getSprite());
             if (pixels == null) {
@@ -219,7 +221,12 @@ public final class BlockColorResolver {
                 int tint = mc.getItemColors().getColor(stack, quad.getTintIndex());
                 return applyTint(baseRgb, tint);
             }
-            return baseRgb;
+            if (firstUntinted == null) {
+                firstUntinted = baseRgb;
+            }
+        }
+        if (firstUntinted != null) {
+            return firstUntinted;
         }
 
         TextureAtlasSprite particle = model.getParticleIcon(ModelData.EMPTY);
@@ -238,6 +245,7 @@ public final class BlockColorResolver {
         }
 
         RandomSource rand = RandomSource.create(42L);
+        Integer firstUntinted = null;
         for (Direction side : BLOCK_SAMPLE_SIDES) {
             List<BakedQuad> quads = model.getQuads(state, side, rand, ModelData.EMPTY, null);
             for (BakedQuad quad : quads) {
@@ -253,8 +261,20 @@ public final class BlockColorResolver {
                     int tint = mc.getBlockColors().getColor(state, null, null, quad.getTintIndex());
                     return applyTint(baseRgb, tint);
                 }
-                return baseRgb;
+                if (firstUntinted == null) {
+                    firstUntinted = baseRgb;
+                    if (!extractOreAccent) {
+                        // On non-ore blocks with multiple layers on this face, still finish checking this face for a tinted overlay
+                        continue;
+                    }
+                }
             }
+            if (!extractOreAccent && firstUntinted != null) {
+                return firstUntinted;
+            }
+        }
+        if (firstUntinted != null) {
+            return firstUntinted;
         }
 
         TextureAtlasSprite particle = model.getParticleIcon(ModelData.EMPTY);
