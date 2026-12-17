@@ -123,4 +123,28 @@ class TrackerConfigTest {
         assertFalse(BlockPickerScreen.shouldIncludeEntry(true, false, true));
         assertFalse(BlockPickerScreen.shouldIncludeEntry(true, true, false));
     }
+
+    @Test
+    void cyclesPersistsAndParsesCustomColorOverrides(@TempDir Path tempDir) {
+        Path file = tempDir.resolve("oretracker.json");
+        TrackerConfig cfg = new TrackerConfig(file);
+        ResourceLocation coal = ResourceLocation.fromNamespaceAndPath("minecraft", "coal_ore");
+
+        assertNull(cfg.getColorOverride(coal));
+        assertEquals(TrackerConfig.COLOR_PALETTE[0], cfg.cycleColorOverride(coal));
+        for (int i = 1; i < TrackerConfig.COLOR_PALETTE.length; i++) {
+            assertEquals(TrackerConfig.COLOR_PALETTE[i], cfg.cycleColorOverride(coal));
+        }
+        assertNull(cfg.cycleColorOverride(coal)); // Wraps back to Auto (null)
+
+        cfg.setColorOverride(coal, 0x12ABEF);
+        TrackerConfig reloaded = new TrackerConfig(file);
+        reloaded.load();
+        assertEquals(0x12ABEF, reloaded.getColorOverride(coal));
+
+        assertEquals(0x00E5FF, TrackerConfig.parseHexColor("#00e5ff"));
+        assertEquals(0xFFFFFF, TrackerConfig.parseHexColor("FFFFFF"));
+        assertNull(TrackerConfig.parseHexColor("nothex"));
+        assertNull(TrackerConfig.parseHexColor("#FFF"));
+    }
 }

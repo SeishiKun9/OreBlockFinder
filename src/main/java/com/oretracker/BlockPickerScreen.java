@@ -416,9 +416,12 @@ public final class BlockPickerScreen extends Screen {
                 int maxTextWidth = Math.max(40, width - 29 - rightReserve);
 
                 String titleText = ellipsize(data.displayName, maxTextWidth);
-                String subtitleText = ellipsize(data.modName + "  \u2022  " + data.id, maxTextWidth);
+                Integer customColor = config.getColorOverride(data.id);
+                String rawSub = data.modName + "  \u2022  " + data.id
+                        + (customColor != null ? "  \u2022  " + TrackerConfig.formatHexColor(customColor) : "");
+                String subtitleText = ellipsize(rawSub, maxTextWidth);
                 graphics.drawString(font, titleText, textLeft, top + 4, 0xFFFFFF, false);
-                graphics.drawString(font, subtitleText, textLeft, top + 14, 0xAAAAAA, false);
+                graphics.drawString(font, subtitleText, textLeft, top + 14, customColor != null ? 0xDDCC88 : 0xAAAAAA, false);
 
                 if (selected) {
                     int badgeWidth = font.width(badge);
@@ -428,8 +431,8 @@ public final class BlockPickerScreen extends Screen {
 
             @Override
             public boolean mouseClicked(double mouseX, double mouseY, int button) {
+                TrackerConfig config = OreTrackerMod.getConfig();
                 if (button == 0) {
-                    TrackerConfig config = OreTrackerMod.getConfig();
                     config.toggleCustomBlock(data.id);
                     OreTrackerMod.onConfigChanged();
                     clearButton.active = !config.getCustomBlocks().isEmpty();
@@ -437,6 +440,12 @@ public final class BlockPickerScreen extends Screen {
                         rebuildList(searchBox.getValue());
                     }
                     // Keep search box focused so the user can keep typing right after toggling a block
+                    BlockPickerScreen.this.setFocused(searchBox);
+                    return true;
+                }
+                if (button == 1) {
+                    config.cycleColorOverride(data.id);
+                    OreTrackerMod.onConfigChanged();
                     BlockPickerScreen.this.setFocused(searchBox);
                     return true;
                 }

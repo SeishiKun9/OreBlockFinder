@@ -19,9 +19,11 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -33,6 +35,16 @@ public final class TrackerConfig {
     public static final int MIN_RADIUS = 8;
     public static final int MAX_RADIUS = 64;
     public static final int DEFAULT_RADIUS = 24;
+    public static final int[] COLOR_PALETTE = {
+            0xFFFFFF, // White
+            0xFFD600, // Gold
+            0x00E5FF, // Cyan
+            0x00E676, // Lime
+            0xFF2A2A, // Red
+            0xFF66FF, // Magenta
+            0xFF8C00, // Orange
+            0x448AFF  // Blue
+    };
 
     public enum Mode {
         ORE_TRACKING,
@@ -58,6 +70,7 @@ public final class TrackerConfig {
     private Mode mode = Mode.ORE_TRACKING;
     private int scanRadius = DEFAULT_RADIUS;
     private final Set<ResourceLocation> customBlocks = new LinkedHashSet<>();
+    private final Map<ResourceLocation, Integer> colorOverrides = new LinkedHashMap<>();
 
     public TrackerConfig() {
         this(FMLPaths.CONFIGDIR.get().resolve(OreTrackerMod.MODID + ".json"));
@@ -137,6 +150,69 @@ public final class TrackerConfig {
             customBlocks.clear();
             save();
         }
+    }
+
+    public Integer getColorOverride(ResourceLocation id) {
+        return colorOverrides.get(id);
+    }
+
+    public Map<ResourceLocation, Integer> getColorOverrides() {
+        return Collections.unmodifiableMap(colorOverrides);
+    }
+
+    public void setColorOverride(ResourceLocation id, Integer rgb) {
+        if (rgb == null) {
+            if (colorOverrides.remove(id) != null) {
+                save();
+            }
+        } else {
+            colorOverrides.put(id, rgb & 0xFFFFFF);
+            save();
+        }
+    }
+
+    /**
+     * Cycles Auto (null) -> high-contrast palette colors -> Auto (null).
+     */
+    public Integer cycleColorOverride(ResourceLocation id) {
+        Integer current = colorOverrides.get(id);
+        Integer next;
+        if (current == null) {
+            next = COLOR_PALETTE[0];
+        } else {
+            int idx = -1;
+            for (int i = 0; i < COLOR_PALETTE.length; i++) {
+                if (COLOR_PALETTE[i] == current) {
+                    idx = i;
+                    break;
+                }
+            }
+            next = (idx >= 0 && idx + 1 < COLOR_PALETTE.length) ? COLOR_PALETTE[idx + 1] : null;
+        }
+        setColorOverride(id, next);
+        return next;
+    }
+
+    public static Integer parseHexColor(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        if (trimmed.startsWith("#")) {
+            trimmed = trimmed.substring(1);
+        }
+        if (trimmed.length() != 6) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(trimmed, 16) & 0xFFFFFF;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    public static String formatHexColor(int rgb) {
+        return String.format(Locale.ROOT, "#%06X", rgb & 0xFFFFFF);
     }
 
     public boolean isOreBlock(BlockState state) {
@@ -238,6 +314,16 @@ public final class TrackerConfig {
                     }
                 }
             }
+            this.colorOverrides.clear();
+            if (data.colorOverrides != null) {
+                for (Map.Entry<String, String> entry : data.colorOverrides.entrySet()) {
+                    ResourceLocation id = entry.getKey() != null ? ResourceLocation.tryParse(entry.getKey().trim()) : null;
+                    Integer rgb = parseHexColor(entry.getValue());
+                    if (id != null && rgb != null) {
+                        this.colorOverrides.put(id, rgb);
+                    }
+                }
+            }
         } catch (IOException | JsonParseException e) {
             LOGGER.warn("Failed to read {}, using defaults: {}", configFile, e.getMessage());
         }
@@ -250,6 +336,10 @@ public final class TrackerConfig {
         data.customBlocks = new ArrayList<>(this.customBlocks.size());
         for (ResourceLocation id : this.customBlocks) {
             data.customBlocks.add(id.toString());
+        }
+        data.colorOverrides = new LinkedHashMap<>(this.colorOverrides.size());
+        for (Map.Entry<ResourceLocation, Integer> entry : this.colorOverrides.entrySet()) {
+            data.colorOverrides.put(entry.getKey().toString(), formatHexColor(entry.getValue()));
         }
         try {
             Path parent = configFile.getParent();
@@ -272,5 +362,6 @@ public final class TrackerConfig {
         String mode = Mode.ORE_TRACKING.name();
         int scanRadius = DEFAULT_RADIUS;
         List<String> customBlocks = new ArrayList<>();
+        Map<String, String> colorOverrides = new LinkedHashMap<>();
     }
 }

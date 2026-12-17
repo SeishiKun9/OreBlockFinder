@@ -6,7 +6,7 @@
   "screen.oretracker.title": "Ore Tracker - Block Search",
   "screen.oretracker.header": "Ore Tracker - Block Search (%s selected \u2022 %s shown)",
   "screen.oretracker.search": "Search blocks or mods",
-  "screen.oretracker.search_hint": "Search block or mod name (or @mod)...",
+  "screen.oretracker.search_hint": "Search block or @mod (Right-click row: color)...",
   "screen.oretracker.highlight_on": "Glow: ON",
   "screen.oretracker.highlight_off": "Glow: OFF",
   "screen.oretracker.radius": "Radius: %s",
@@ -28,5 +28,8 @@
   "command.oretracker.not_found": "Ore Tracker: %s was not tracked",
   "command.oretracker.cleared": "Ore Tracker: Cleared custom blocks",
   "command.oretracker.list": "Ore Tracker | Highlight: %s | Mode: %s | Radius: %s | Custom: %s",
-  "command.oretracker.radius": "Ore Tracker: Scan radius set to %s blocks"
+  "command.oretracker.radius": "Ore Tracker: Scan radius set to %s blocks",
+  "command.oretracker.color_set": "Ore Tracker: Set %s color to %s",
+  "command.oretracker.color_auto": "Ore Tracker: Reset %s color to Auto (sprite)",
+  "command.oretracker.color_invalid": "Ore Tracker: Invalid hex color '%s' (use e.g. FFFFFF or #00E5FF)"
 }
