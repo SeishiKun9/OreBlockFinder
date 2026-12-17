@@ -14,6 +14,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
@@ -67,6 +68,7 @@ public final class OreTrackerMod {
         modBus.addListener(this::onRegisterReloadListeners);
         NeoForge.EVENT_BUS.addListener(this::onClientTick);
         NeoForge.EVENT_BUS.addListener(this::onRenderLevelStage);
+        NeoForge.EVENT_BUS.addListener(this::onRenderGui);
         NeoForge.EVENT_BUS.addListener(this::onClientLogout);
         NeoForge.EVENT_BUS.addListener(this::onRegisterClientCommands);
     }
@@ -187,6 +189,10 @@ public final class OreTrackerMod {
         if (highlightActive) {
             HighlightRenderer.render(event, scanner.getMesh());
         }
+    }
+
+    private void onRenderGui(RenderGuiEvent.Post event) {
+        ModeHudOverlay.render(event);
     }
 
     private void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {

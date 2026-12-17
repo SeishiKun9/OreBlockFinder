@@ -169,4 +169,20 @@ class TrackerConfigTest {
         assertTrue(reloaded.unblacklistOre(coalId));
         assertTrue(reloaded.matches(coalState, TrackerConfig.Mode.ORE_TRACKING));
     }
+
+    @Test
+    void persistsHudToggleAndFormatsNearestDistance(@TempDir Path tempDir) {
+        Path file = tempDir.resolve("oretracker.json");
+        TrackerConfig cfg = new TrackerConfig(file);
+        assertTrue(cfg.isHudEnabled());
+        assertFalse(cfg.toggleHud());
+
+        TrackerConfig reloaded = new TrackerConfig(file);
+        reloaded.load();
+        assertFalse(reloaded.isHudEnabled());
+
+        assertEquals("0m", ModeHudOverlay.formatDistance(0));
+        assertEquals("14m", ModeHudOverlay.formatDistance(196));
+        assertEquals("5m", ModeHudOverlay.formatDistance(24.9));
+    }
 }

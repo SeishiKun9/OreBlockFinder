@@ -24,8 +24,11 @@ public final class BlockScanner {
     private static final int RESCAN_INTERVAL_TICKS = 10;
     private static final double MOVE_RESCAN_DIST_SQ = 9.0;
 
+    public record NearestTarget(BlockPos pos, String blockName, int rgb) {}
+
     private final TrackerConfig config;
     private VeinMeshBuilder.VeinMesh mesh = VeinMeshBuilder.VeinMesh.EMPTY;
+    private NearestTarget nearest = null;
     private boolean dirty = true;
     private int ticksSinceScan = 0;
     private BlockPos lastScanOrigin = null;
@@ -40,12 +43,17 @@ public final class BlockScanner {
         return mesh;
     }
 
+    public NearestTarget getNearest() {
+        return nearest;
+    }
+
     public void markDirty() {
         this.dirty = true;
     }
 
     public void clear() {
         this.mesh = VeinMeshBuilder.VeinMesh.EMPTY;
+        this.nearest = null;
         this.lastScanOrigin = null;
         this.lastLevel = null;
         this.lastMode = null;
@@ -83,6 +91,7 @@ public final class BlockScanner {
     private void scan(ClientLevel level, BlockPos origin, TrackerConfig.Mode mode) {
         if (mode == TrackerConfig.Mode.BLOCK_TRACKING && config.getCustomBlocks().isEmpty()) {
             this.mesh = VeinMeshBuilder.VeinMesh.EMPTY;
+            this.nearest = null;
             return;
         }
 
@@ -106,6 +115,8 @@ public final class BlockScanner {
         boolean oreMode = mode == TrackerConfig.Mode.ORE_TRACKING;
         Predicate<BlockState> matcher = state -> config.matches(state, mode);
         List<VeinMeshBuilder.ScannedBlock> found = new ArrayList<>();
+        NearestTarget closest = null;
+        int closestDistSq = Integer.MAX_VALUE;
         int minSectionY = level.getMinSection();
         int originSectionY = origin.getY() >> 4;
         int sectionCount = level.getSectionsCount();
@@ -164,7 +175,8 @@ public final class BlockScanner {
                         for (int lx = 0; lx < 16; lx++) {
                             int wx = baseX + lx;
                             int dx = wx - origin.getX();
-                            if (dx * dx + dyzSq > radiusSq) {
+                            int distSq = dx * dx + dyzSq;
+                            if (distSq > radiusSq) {
                                 continue;
                             }
                             BlockState state = section.getBlockState(lx, ly, lz);
@@ -172,7 +184,12 @@ public final class BlockScanner {
                                 ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
                                 int rgb = BlockColorResolver.colorFor(state);
                                 String groupKey = BlockColorResolver.veinGroupKey(id, oreMode);
-                                found.add(new VeinMeshBuilder.ScannedBlock(new BlockPos(wx, wy, wz), groupKey, rgb));
+                                BlockPos pos = new BlockPos(wx, wy, wz);
+                                found.add(new VeinMeshBuilder.ScannedBlock(pos, groupKey, rgb));
+                                if (distSq < closestDistSq) {
+                                    closestDistSq = distSq;
+                                    closest = new NearestTarget(pos, state.getBlock().getName().getString(), rgb);
+                                }
                                 if (found.size() >= MAX_HIGHLIGHTS) {
                                     break outer;
                                 }
@@ -184,5 +201,6 @@ public final class BlockScanner {
         }
 
         this.mesh = VeinMeshBuilder.build(found);
+        this.nearest = closest;
     }
 }
