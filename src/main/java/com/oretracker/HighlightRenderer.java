@@ -53,9 +53,12 @@ public final class HighlightRenderer {
             float y2 = (float) (e.y2() - cam.y);
             float z2 = (float) (e.z2() - cam.z);
 
-            float nx = e.x2() - e.x1();
-            float ny = e.y2() - e.y1();
-            float nz = e.z2() - e.z1();
+            float nx = Integer.signum(e.x2() - e.x1());
+            float ny = Integer.signum(e.y2() - e.y1());
+            float nz = Integer.signum(e.z2() - e.z1());
+            if (nx == 0.0f && ny == 0.0f && nz == 0.0f) {
+                continue;
+            }
 
             lineConsumer.addVertex(pose, x1, y1, z1).setColor(r, g, b, EDGE_ALPHA).setNormal(pose, nx, ny, nz);
             lineConsumer.addVertex(pose, x2, y2, z2).setColor(r, g, b, EDGE_ALPHA).setNormal(pose, nx, ny, nz);
