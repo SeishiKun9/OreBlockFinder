@@ -212,11 +212,13 @@ class TrackerConfigTest {
         assertEquals("Mining", cfg.getActivePreset());
         assertTrue(cfg.isCustomBlock(spawner));
 
-        assertTrue(cfg.selectPreset("Loot"));
+        assertTrue(cfg.selectPreset("loot")); // Case-insensitive match
         assertEquals("Loot", cfg.getActivePreset());
         assertTrue(cfg.isCustomBlock(ResourceLocation.fromNamespaceAndPath("minecraft", "chest")));
+        assertFalse(cfg.selectPreset("nonexistent_typo"));
+        assertEquals("Loot", cfg.getActivePreset());
 
-        assertTrue(cfg.deletePreset("Nether"));
+        assertTrue(cfg.deletePreset("nether")); // Case-insensitive delete
         assertFalse(cfg.getPresetNames().contains("Nether"));
 
         TrackerConfig reloaded = new TrackerConfig(file);
