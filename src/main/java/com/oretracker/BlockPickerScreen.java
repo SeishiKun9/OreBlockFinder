@@ -41,7 +41,9 @@ public final class BlockPickerScreen extends Screen {
     private Button blocksToggleButton;
     private Button radiusButton;
     private Button clearButton;
+    private Button filterButton;
     private boolean selectedOnly = false;
+    private boolean oreFilterTab = false;
     private int shownCount = 0;
 
     public BlockPickerScreen(Screen parent) {
@@ -203,21 +205,35 @@ public final class BlockPickerScreen extends Screen {
         clearButton = Button.builder(
                 Component.translatable("screen.oretracker.clear"),
                 btn -> {
-                    config.clearCustomBlocks();
+                    if (oreFilterTab) {
+                        config.clearOreBlacklist();
+                    } else {
+                        config.clearCustomBlocks();
+                    }
                     OreTrackerMod.onConfigChanged();
                     rebuildList(searchBox.getValue());
                     btn.active = false;
                 }
         ).bounds(left + (btnWidth + gap) * 3, rowY, listWidth - (btnWidth + gap) * 3, 20).build();
-        clearButton.active = !config.getCustomBlocks().isEmpty();
+        clearButton.active = hasActiveItemsInTab(config);
         addRenderableWidget(clearButton);
 
         int row2Y = 70;
-        addRenderableWidget(Button.builder(filterButtonLabel(), btn -> {
+        int halfWidth = (listWidth - gap) / 2;
+        addRenderableWidget(Button.builder(tabButtonLabel(), btn -> {
+            oreFilterTab = !oreFilterTab;
+            btn.setMessage(tabButtonLabel());
+            filterButton.setMessage(filterButtonLabel());
+            clearButton.active = hasActiveItemsInTab(config);
+            rebuildList(searchBox.getValue());
+        }).bounds(left, row2Y, halfWidth, 20).build());
+
+        filterButton = Button.builder(filterButtonLabel(), btn -> {
             selectedOnly = !selectedOnly;
             btn.setMessage(filterButtonLabel());
             rebuildList(searchBox.getValue());
-        }).bounds(left, row2Y, listWidth, 20).build());
+        }).bounds(left + halfWidth + gap, row2Y, listWidth - halfWidth - gap, 20).build();
+        addRenderableWidget(filterButton);
 
         int listTop = 94;
         int listBottom = this.height - 34;
@@ -244,14 +260,17 @@ public final class BlockPickerScreen extends Screen {
         List<BlockEntryData> others = new ArrayList<>();
 
         for (BlockEntryData entry : allBlocks) {
-            boolean isSelected = config.isCustomBlock(entry.id);
+            if (oreFilterTab && !config.isOreBlock(entry.block.defaultBlockState())) {
+                continue;
+            }
+            boolean isMarked = oreFilterTab ? config.isOreBlacklisted(entry.id) : config.isCustomBlock(entry.id);
             boolean queryMatched = matchesQuery(
                     query, entry.displayNameLower, entry.modIdLower, entry.modNameLower, entry.fullIdLower
             );
-            if (!shouldIncludeEntry(selectedOnly, isSelected, queryMatched)) {
+            if (!shouldIncludeEntry(selectedOnly, isMarked, queryMatched)) {
                 continue;
             }
-            if (isSelected) {
+            if (isMarked) {
                 selected.add(entry);
             } else {
                 others.add(entry);
@@ -266,7 +285,22 @@ public final class BlockPickerScreen extends Screen {
         return queryMatched && (!selectedOnly || isSelected);
     }
 
+    private boolean hasActiveItemsInTab(TrackerConfig config) {
+        return oreFilterTab ? !config.getOreBlacklist().isEmpty() : !config.getCustomBlocks().isEmpty();
+    }
+
+    private Component tabButtonLabel() {
+        return Component.translatable(
+                oreFilterTab ? "screen.oretracker.tab_ore_filter" : "screen.oretracker.tab_blocks"
+        );
+    }
+
     private Component filterButtonLabel() {
+        if (oreFilterTab) {
+            return Component.translatable(
+                    selectedOnly ? "screen.oretracker.filter_hidden_ores" : "screen.oretracker.filter_all_ores"
+            );
+        }
         return Component.translatable(
                 selectedOnly ? "screen.oretracker.filter_selected" : "screen.oretracker.filter_all"
         );
@@ -318,8 +352,10 @@ public final class BlockPickerScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        int selectedCount = OreTrackerMod.getConfig().getCustomBlocks().size();
-        Component header = Component.translatable("screen.oretracker.header", selectedCount, shownCount);
+        TrackerConfig config = OreTrackerMod.getConfig();
+        Component header = oreFilterTab
+                ? Component.translatable("screen.oretracker.header_ores", config.getOreBlacklist().size(), shownCount)
+                : Component.translatable("screen.oretracker.header", config.getCustomBlocks().size(), shownCount);
         graphics.drawCenteredString(this.font, header, this.width / 2, 8, 0xFFFFFF);
     }
 
@@ -389,10 +425,10 @@ public final class BlockPickerScreen extends Screen {
             public void render(GuiGraphics graphics, int index, int top, int left, int width, int height,
                                int mouseX, int mouseY, boolean hovering, float partialTick) {
                 TrackerConfig config = OreTrackerMod.getConfig();
-                boolean selected = config.isCustomBlock(data.id);
+                boolean marked = oreFilterTab ? config.isOreBlacklisted(data.id) : config.isCustomBlock(data.id);
 
-                if (selected) {
-                    graphics.fill(left, top, left + width, top + height - 2, 0x4433CC66);
+                if (marked) {
+                    graphics.fill(left, top, left + width, top + height - 2, oreFilterTab ? 0x44CC3333 : 0x4433CC66);
                 } else if (hovering) {
                     graphics.fill(left, top, left + width, top + height - 2, 0x22FFFFFF);
                 }
@@ -410,8 +446,8 @@ public final class BlockPickerScreen extends Screen {
                     graphics.fill(left + 10, top + 6, left + 24, top + 20, glowColor);
                 }
 
-                String badge = "[ON]";
-                int rightReserve = selected ? font.width(badge) + 12 : 6;
+                String badge = oreFilterTab ? (marked ? "[HIDDEN]" : "") : (marked ? "[ON]" : "");
+                int rightReserve = !badge.isEmpty() ? font.width(badge) + 12 : 6;
                 int textLeft = left + 29;
                 int maxTextWidth = Math.max(40, width - 29 - rightReserve);
 
@@ -423,9 +459,10 @@ public final class BlockPickerScreen extends Screen {
                 graphics.drawString(font, titleText, textLeft, top + 4, 0xFFFFFF, false);
                 graphics.drawString(font, subtitleText, textLeft, top + 14, customColor != null ? 0xDDCC88 : 0xAAAAAA, false);
 
-                if (selected) {
+                if (!badge.isEmpty()) {
                     int badgeWidth = font.width(badge);
-                    graphics.drawString(font, badge, left + width - badgeWidth - 6, top + 9, 0x55FF55, false);
+                    int badgeColor = oreFilterTab ? 0xFF6666 : 0x55FF55;
+                    graphics.drawString(font, badge, left + width - badgeWidth - 6, top + 9, badgeColor, false);
                 }
             }
 
@@ -433,9 +470,13 @@ public final class BlockPickerScreen extends Screen {
             public boolean mouseClicked(double mouseX, double mouseY, int button) {
                 TrackerConfig config = OreTrackerMod.getConfig();
                 if (button == 0) {
-                    config.toggleCustomBlock(data.id);
+                    if (oreFilterTab) {
+                        config.toggleOreBlacklist(data.id);
+                    } else {
+                        config.toggleCustomBlock(data.id);
+                    }
                     OreTrackerMod.onConfigChanged();
-                    clearButton.active = !config.getCustomBlocks().isEmpty();
+                    clearButton.active = hasActiveItemsInTab(config);
                     if (selectedOnly) {
                         rebuildList(searchBox.getValue());
                     }

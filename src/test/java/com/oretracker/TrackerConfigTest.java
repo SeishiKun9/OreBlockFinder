@@ -147,4 +147,26 @@ class TrackerConfigTest {
         assertNull(TrackerConfig.parseHexColor("nothex"));
         assertNull(TrackerConfig.parseHexColor("#FFF"));
     }
+
+    @Test
+    void persistsAndAppliesOreBlacklistInOreMode(@TempDir Path tempDir) {
+        Path file = tempDir.resolve("oretracker.json");
+        TrackerConfig cfg = new TrackerConfig(file);
+        ResourceLocation coalId = ResourceLocation.fromNamespaceAndPath("minecraft", "coal_ore");
+        var coalState = net.minecraft.world.level.block.Blocks.COAL_ORE.defaultBlockState();
+        var diamondState = net.minecraft.world.level.block.Blocks.DIAMOND_ORE.defaultBlockState();
+
+        assertTrue(cfg.matches(coalState, TrackerConfig.Mode.ORE_TRACKING));
+        assertTrue(cfg.blacklistOre(coalId));
+        assertFalse(cfg.matches(coalState, TrackerConfig.Mode.ORE_TRACKING));
+        assertTrue(cfg.matches(diamondState, TrackerConfig.Mode.ORE_TRACKING));
+
+        TrackerConfig reloaded = new TrackerConfig(file);
+        reloaded.load();
+        assertTrue(reloaded.isOreBlacklisted(coalId));
+        assertFalse(reloaded.matches(coalState, TrackerConfig.Mode.ORE_TRACKING));
+
+        assertTrue(reloaded.unblacklistOre(coalId));
+        assertTrue(reloaded.matches(coalState, TrackerConfig.Mode.ORE_TRACKING));
+    }
 }

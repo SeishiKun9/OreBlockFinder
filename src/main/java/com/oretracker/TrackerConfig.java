@@ -70,6 +70,7 @@ public final class TrackerConfig {
     private Mode mode = Mode.ORE_TRACKING;
     private int scanRadius = DEFAULT_RADIUS;
     private final Set<ResourceLocation> customBlocks = new LinkedHashSet<>();
+    private final Set<ResourceLocation> oreBlacklist = new LinkedHashSet<>();
     private final Map<ResourceLocation, Integer> colorOverrides = new LinkedHashMap<>();
 
     public TrackerConfig() {
@@ -148,6 +149,50 @@ public final class TrackerConfig {
     public void clearCustomBlocks() {
         if (!customBlocks.isEmpty()) {
             customBlocks.clear();
+            save();
+        }
+    }
+
+    public Set<ResourceLocation> getOreBlacklist() {
+        return Collections.unmodifiableSet(oreBlacklist);
+    }
+
+    public boolean isOreBlacklisted(ResourceLocation id) {
+        return oreBlacklist.contains(id);
+    }
+
+    public boolean toggleOreBlacklist(ResourceLocation id) {
+        boolean hidden;
+        if (oreBlacklist.contains(id)) {
+            oreBlacklist.remove(id);
+            hidden = false;
+        } else {
+            oreBlacklist.add(id);
+            hidden = true;
+        }
+        save();
+        return hidden;
+    }
+
+    public boolean blacklistOre(ResourceLocation id) {
+        boolean added = oreBlacklist.add(id);
+        if (added) {
+            save();
+        }
+        return added;
+    }
+
+    public boolean unblacklistOre(ResourceLocation id) {
+        boolean removed = oreBlacklist.remove(id);
+        if (removed) {
+            save();
+        }
+        return removed;
+    }
+
+    public void clearOreBlacklist() {
+        if (!oreBlacklist.isEmpty()) {
+            oreBlacklist.clear();
             save();
         }
     }
@@ -238,7 +283,13 @@ public final class TrackerConfig {
         if (state.isAir()) {
             return false;
         }
-        return activeMode == Mode.BLOCK_TRACKING ? isSelectedCustomBlock(state) : isOreBlock(state);
+        if (activeMode == Mode.BLOCK_TRACKING) {
+            return isSelectedCustomBlock(state);
+        }
+        if (!isOreBlock(state)) {
+            return false;
+        }
+        return !oreBlacklist.contains(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
     }
 
     /**
@@ -314,6 +365,18 @@ public final class TrackerConfig {
                     }
                 }
             }
+            this.oreBlacklist.clear();
+            if (data.oreBlacklist != null) {
+                for (String entry : data.oreBlacklist) {
+                    if (entry == null || entry.isBlank()) {
+                        continue;
+                    }
+                    ResourceLocation parsed = ResourceLocation.tryParse(entry.trim());
+                    if (parsed != null) {
+                        this.oreBlacklist.add(parsed);
+                    }
+                }
+            }
             this.colorOverrides.clear();
             if (data.colorOverrides != null) {
                 for (Map.Entry<String, String> entry : data.colorOverrides.entrySet()) {
@@ -336,6 +399,10 @@ public final class TrackerConfig {
         data.customBlocks = new ArrayList<>(this.customBlocks.size());
         for (ResourceLocation id : this.customBlocks) {
             data.customBlocks.add(id.toString());
+        }
+        data.oreBlacklist = new ArrayList<>(this.oreBlacklist.size());
+        for (ResourceLocation id : this.oreBlacklist) {
+            data.oreBlacklist.add(id.toString());
         }
         data.colorOverrides = new LinkedHashMap<>(this.colorOverrides.size());
         for (Map.Entry<ResourceLocation, Integer> entry : this.colorOverrides.entrySet()) {
@@ -362,6 +429,7 @@ public final class TrackerConfig {
         String mode = Mode.ORE_TRACKING.name();
         int scanRadius = DEFAULT_RADIUS;
         List<String> customBlocks = new ArrayList<>();
+        List<String> oreBlacklist = new ArrayList<>();
         Map<String, String> colorOverrides = new LinkedHashMap<>();
     }
 }
