@@ -5,6 +5,7 @@
   "key.oretracker.block_search": "Block Search (Block Tracking Only)",
   "screen.oretracker.title": "Ore Tracker - Block Search",
   "screen.oretracker.header": "Ore Tracker - Block Search (%s selected \u2022 %s shown)",
+  "screen.oretracker.header_ores": "Ore Tracker - Ore Filter (%s hidden \u2022 %s ores)",
   "screen.oretracker.search": "Search blocks or mods",
   "screen.oretracker.search_hint": "Search block or @mod (Right-click row: color)...",
   "screen.oretracker.highlight_on": "Glow: ON",
@@ -15,6 +16,10 @@
   "screen.oretracker.clear": "Clear",
   "screen.oretracker.filter_all": "Filter: All Blocks",
   "screen.oretracker.filter_selected": "Filter: Selected Only",
+  "screen.oretracker.filter_all_ores": "Filter: All Ores",
+  "screen.oretracker.filter_hidden_ores": "Filter: Hidden Only",
+  "screen.oretracker.tab_blocks": "Tab: Custom Blocks",
+  "screen.oretracker.tab_ore_filter": "Tab: Ore Filter",
   "message.oretracker.highlight_off": "Ore Tracker: Highlight OFF",
   "message.oretracker.highlight_on_ore": "Ore Tracker: Highlight ON (Ore Tracking)",
   "message.oretracker.highlight_on_block": "Ore Tracker: Highlight ON (Block Tracking - %s block(s))",
@@ -31,5 +36,10 @@
   "command.oretracker.radius": "Ore Tracker: Scan radius set to %s blocks",
   "command.oretracker.color_set": "Ore Tracker: Set %s color to %s",
   "command.oretracker.color_auto": "Ore Tracker: Reset %s color to Auto (sprite)",
-  "command.oretracker.color_invalid": "Ore Tracker: Invalid hex color '%s' (use e.g. FFFFFF or #00E5FF)"
+  "command.oretracker.color_invalid": "Ore Tracker: Invalid hex color '%s' (use e.g. FFFFFF or #00E5FF)",
+  "command.oretracker.ore_ignored": "Ore Tracker: Hid %s from Ore Mode",
+  "command.oretracker.ore_unignored": "Ore Tracker: Restored %s in Ore Mode",
+  "command.oretracker.ore_not_ignored": "Ore Tracker: %s was not hidden",
+  "command.oretracker.ore_ignore_cleared": "Ore Tracker: Cleared hidden ore filter",
+  "command.oretracker.ore_ignore_list": "Ore Tracker hidden ores: %s"
 }

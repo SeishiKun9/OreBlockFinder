@@ -157,6 +157,57 @@ public final class TrackerCommands {
                                             );
                                             return Command.SINGLE_SUCCESS;
                                         }))))
+                        .then(Commands.literal("ignore")
+                                .then(Commands.argument("block", BlockStateArgument.block(buildContext))
+                                        .executes(ctx -> {
+                                            ResourceLocation id = BuiltInRegistries.BLOCK.getKey(
+                                                    BlockStateArgument.getBlock(ctx, "block").getState().getBlock()
+                                            );
+                                            OreTrackerMod.getConfig().blacklistOre(id);
+                                            OreTrackerMod.onConfigChanged();
+                                            ctx.getSource().sendSuccess(
+                                                    () -> Component.translatable("command.oretracker.ore_ignored", id.toString()),
+                                                    false
+                                            );
+                                            return Command.SINGLE_SUCCESS;
+                                        })))
+                        .then(Commands.literal("unignore")
+                                .then(Commands.argument("block", BlockStateArgument.block(buildContext))
+                                        .executes(ctx -> {
+                                            ResourceLocation id = BuiltInRegistries.BLOCK.getKey(
+                                                    BlockStateArgument.getBlock(ctx, "block").getState().getBlock()
+                                            );
+                                            boolean removed = OreTrackerMod.getConfig().unblacklistOre(id);
+                                            OreTrackerMod.onConfigChanged();
+                                            ctx.getSource().sendSuccess(
+                                                    () -> Component.translatable(
+                                                            removed ? "command.oretracker.ore_unignored" : "command.oretracker.ore_not_ignored",
+                                                            id.toString()
+                                                    ),
+                                                    false
+                                            );
+                                            return Command.SINGLE_SUCCESS;
+                                        })))
+                        .then(Commands.literal("ignoreclear").executes(ctx -> {
+                            OreTrackerMod.getConfig().clearOreBlacklist();
+                            OreTrackerMod.onConfigChanged();
+                            ctx.getSource().sendSuccess(
+                                    () -> Component.translatable("command.oretracker.ore_ignore_cleared"),
+                                    false
+                            );
+                            return Command.SINGLE_SUCCESS;
+                        }))
+                        .then(Commands.literal("ignorelist").executes(ctx -> {
+                            var hidden = OreTrackerMod.getConfig().getOreBlacklist();
+                            String list = hidden.isEmpty()
+                                    ? "(none)"
+                                    : hidden.stream().map(ResourceLocation::toString).collect(Collectors.joining(", "));
+                            ctx.getSource().sendSuccess(
+                                    () -> Component.translatable("command.oretracker.ore_ignore_list", list),
+                                    false
+                            );
+                            return Command.SINGLE_SUCCESS;
+                        }))
         );
     }
 }
