@@ -52,7 +52,6 @@ public final class OreTrackerMod {
     private static TrackerConfig config;
     private static BlockScanner scanner;
     private static boolean highlightActive = false;
-    private static boolean openPickerNextTick = false;
 
     public OreTrackerMod(IEventBus modBus, ModContainer container) {
         config = new TrackerConfig();
@@ -126,10 +125,6 @@ public final class OreTrackerMod {
         }
     }
 
-    public static void requestOpenPicker() {
-        openPickerNextTick = true;
-    }
-
     private static Component buildHighlightStatus() {
         if (!highlightActive) {
             return Component.translatable("message.oretracker.highlight_off");
@@ -169,10 +164,6 @@ public final class OreTrackerMod {
         if (mc.player == null || mc.level == null) {
             return;
         }
-        if (openPickerNextTick) {
-            openPickerNextTick = false;
-            tryOpenBlockSearch(mc);
-        }
         while (TOGGLE_HIGHLIGHT_KEY.consumeClick()) {
             toggleHighlight();
         }
@@ -197,7 +188,6 @@ public final class OreTrackerMod {
 
     private void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         highlightActive = false;
-        openPickerNextTick = false;
         scanner.clear();
     }
 

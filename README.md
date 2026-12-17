@@ -16,14 +16,14 @@ Client-only Minecraft NeoForge 1.21.1 mod that glows the outer edges of vanilla 
 - **Block Search & Ore Filter UI**:
   - Real 16x16 item sprites (including Water/Lava/modded fluid bucket sprites for `LiquidBlock`s) plus a left glow-color preview bar.
   - Search by specific block name/ID, mod name/ID, or `@modname`; toggle **Show: All / Selected**; switch to the **Tab: Ores** Ore Blacklist to hide noisy common ores from Ore Mode; click **Looked-At** to toggle the block under your crosshair.
-  - Switch between **Saved Block Presets** (`Default`, `Loot`, `Nether`, plus custom presets via `/oretracker preset save|use|delete|list <name>`).
+  - Switch between **Saved Block Presets** (`Default`, `Loot`, `Nether`, plus custom presets via `/oretracker preset save|delete <name>`).
 - **Compact Mode HUD & Optional Vein Tracers**:
-  - Top-left Mode HUD shows active mode, glow status, and live distance to the nearest ore/block (toggleable via UI or `/oretracker hud`).
-  - Optional vein tracer lines point to the 24 nearest connected vein centers (toggleable via UI or `/oretracker tracers`).
-- **Client Command**: `/oretracker toggle | mode | gui | hud | tracers | add <block> | remove <block> | clear | list | radius <8-64> | color <block> <hex|auto> | ignore <block> | unignore <block> | ignorelist | ignoreclear | preset <list|use|save|delete> [name]`
+  - Top-left Mode HUD shows active mode, glow status, and live distance to the nearest ore/block (toggleable in Block Search UI).
+  - Optional vein tracer lines point to the 24 nearest connected vein centers (toggleable in Block Search UI).
+- **Client Commands (non-GUI actions only)**: `/oretracker color <block> <hex|auto>` and `/oretracker preset save|delete <name>`
 
 ## Build
 ```powershell
 .\gradlew.bat test build
 ```
-Output JAR: `build/libs/oretracker-1.1.3.jar`
+Output JAR: `build/libs/oretracker-1.1.4.jar`
