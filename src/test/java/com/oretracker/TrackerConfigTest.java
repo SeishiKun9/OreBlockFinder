@@ -34,9 +34,15 @@ class TrackerConfigTest {
     }
 
     @Test
-    void persistsAndReloadsCustomModdedBlocks(@TempDir Path tempDir) throws Exception {
+    void persistsAndReloadsModeAndCustomModdedBlocks(@TempDir Path tempDir) throws Exception {
         Path file = tempDir.resolve("oretracker.json");
         TrackerConfig saved = new TrackerConfig(file);
+        assertEquals(TrackerConfig.Mode.ORE_TRACKING, saved.getMode());
+        assertFalse(saved.canOpenBlockSearch());
+
+        assertEquals(TrackerConfig.Mode.BLOCK_TRACKING, saved.switchMode());
+        assertTrue(saved.canOpenBlockSearch());
+
         saved.setScanRadius(48);
         ResourceLocation moddedBlock = ResourceLocation.fromNamespaceAndPath("create", "zinc_ore");
         ResourceLocation spawner = ResourceLocation.fromNamespaceAndPath("minecraft", "spawner");
@@ -48,10 +54,20 @@ class TrackerConfigTest {
         TrackerConfig loaded = new TrackerConfig(file);
         loaded.load();
 
+        assertEquals(TrackerConfig.Mode.BLOCK_TRACKING, loaded.getMode());
+        assertTrue(loaded.canOpenBlockSearch());
         assertEquals(48, loaded.getScanRadius());
         assertTrue(loaded.isCustomBlock(moddedBlock));
         assertTrue(loaded.isCustomBlock(spawner));
         assertEquals(2, loaded.getCustomBlocks().size());
+    }
+
+    @Test
+    void modeParsingFallsBackToOreTrackingOnInvalidInput() {
+        assertEquals(TrackerConfig.Mode.ORE_TRACKING, TrackerConfig.Mode.parseOrDefault(null));
+        assertEquals(TrackerConfig.Mode.ORE_TRACKING, TrackerConfig.Mode.parseOrDefault("unknown_mode"));
+        assertEquals(TrackerConfig.Mode.BLOCK_TRACKING, TrackerConfig.Mode.parseOrDefault("block_tracking"));
+        assertEquals(TrackerConfig.Mode.ORE_TRACKING, TrackerConfig.Mode.BLOCK_TRACKING.next());
     }
 
     @Test

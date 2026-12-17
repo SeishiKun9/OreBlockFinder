@@ -138,9 +138,9 @@ public final class BlockPickerScreen extends Screen {
         int rowY = 48;
         int btnWidth = (listWidth - gap * 3) / 4;
 
-        blocksToggleButton = Button.builder(blocksButtonLabel(), btn -> {
-            OreTrackerMod.toggleBlocksActive();
-            btn.setMessage(blocksButtonLabel());
+        blocksToggleButton = Button.builder(highlightButtonLabel(), btn -> {
+            OreTrackerMod.toggleHighlight();
+            btn.setMessage(highlightButtonLabel());
         }).bounds(left, rowY, btnWidth, 20).build();
         addRenderableWidget(blocksToggleButton);
 
@@ -238,9 +238,9 @@ public final class BlockPickerScreen extends Screen {
         return this.font.plainSubstrByWidth(text, maxWidth - ellipsisWidth) + ellipsis;
     }
 
-    private static Component blocksButtonLabel() {
+    private static Component highlightButtonLabel() {
         return Component.translatable(
-                OreTrackerMod.isBlocksActive() ? "screen.oretracker.blocks_on" : "screen.oretracker.blocks_off"
+                OreTrackerMod.isHighlightActive() ? "screen.oretracker.highlight_on" : "screen.oretracker.highlight_off"
         );
     }
 
