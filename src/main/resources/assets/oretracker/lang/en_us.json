@@ -24,6 +24,8 @@
   "screen.oretracker.hud_off": "HUD: OFF",
   "screen.oretracker.tracers_on": "Tracers: ON",
   "screen.oretracker.tracers_off": "Tracers: OFF",
+  "screen.oretracker.preset": "Preset: %s (%s blocks)",
+  "screen.oretracker.preset_tooltip": "Click to switch preset (use /oretracker preset save|delete <name> to manage)",
   "message.oretracker.highlight_off": "Ore Tracker: Highlight OFF",
   "message.oretracker.highlight_on_ore": "Ore Tracker: Highlight ON (Ore Tracking)",
   "message.oretracker.highlight_on_block": "Ore Tracker: Highlight ON (Block Tracking - %s block(s))",
@@ -49,5 +51,10 @@
   "command.oretracker.hud_on": "Ore Tracker: Mode HUD ON",
   "command.oretracker.hud_off": "Ore Tracker: Mode HUD OFF",
   "command.oretracker.tracers_on": "Ore Tracker: Vein Tracers ON",
-  "command.oretracker.tracers_off": "Ore Tracker: Vein Tracers OFF"
+  "command.oretracker.tracers_off": "Ore Tracker: Vein Tracers OFF",
+  "command.oretracker.preset_list": "Ore Tracker | Active preset: %s | Presets: %s",
+  "command.oretracker.preset_used": "Ore Tracker: Switched to preset '%s'",
+  "command.oretracker.preset_saved": "Ore Tracker: Saved current blocks as preset '%s'",
+  "command.oretracker.preset_deleted": "Ore Tracker: Deleted preset '%s'",
+  "command.oretracker.preset_delete_failed": "Ore Tracker: Could not delete preset '%s' (missing or last remaining)"
 }

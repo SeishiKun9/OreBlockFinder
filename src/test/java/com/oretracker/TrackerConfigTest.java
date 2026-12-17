@@ -197,4 +197,40 @@ class TrackerConfigTest {
         reloaded.load();
         assertTrue(reloaded.isTracersEnabled());
     }
+
+    @Test
+    void managesSavedBlockPresetsAndMigratesLegacyConfig(@TempDir Path tempDir) throws Exception {
+        Path file = tempDir.resolve("oretracker.json");
+        TrackerConfig cfg = new TrackerConfig(file);
+        assertEquals(TrackerConfig.DEFAULT_PRESET, cfg.getActivePreset());
+        assertTrue(cfg.getPresetNames().contains("Loot"));
+        assertTrue(cfg.getPresetNames().contains("Nether"));
+
+        ResourceLocation spawner = ResourceLocation.fromNamespaceAndPath("minecraft", "spawner");
+        cfg.addCustomBlock(spawner);
+        assertTrue(cfg.savePreset("Mining"));
+        assertEquals("Mining", cfg.getActivePreset());
+        assertTrue(cfg.isCustomBlock(spawner));
+
+        assertTrue(cfg.selectPreset("Loot"));
+        assertEquals("Loot", cfg.getActivePreset());
+        assertTrue(cfg.isCustomBlock(ResourceLocation.fromNamespaceAndPath("minecraft", "chest")));
+
+        assertTrue(cfg.deletePreset("Nether"));
+        assertFalse(cfg.getPresetNames().contains("Nether"));
+
+        TrackerConfig reloaded = new TrackerConfig(file);
+        reloaded.load();
+        assertEquals("Loot", reloaded.getActivePreset());
+        assertTrue(reloaded.getPresetNames().contains("Mining"));
+        assertFalse(reloaded.getPresetNames().contains("Nether"));
+
+        // Verify legacy config without presets map migrates customBlocks into Default
+        Path legacyFile = tempDir.resolve("legacy.json");
+        Files.writeString(legacyFile, "{\"scanRadius\":32,\"customBlocks\":[\"create:zinc_ore\"]}");
+        TrackerConfig legacy = new TrackerConfig(legacyFile);
+        legacy.load();
+        assertEquals(TrackerConfig.DEFAULT_PRESET, legacy.getActivePreset());
+        assertTrue(legacy.isCustomBlock(ResourceLocation.fromNamespaceAndPath("create", "zinc_ore")));
+    }
 }
