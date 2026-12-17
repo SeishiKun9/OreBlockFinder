@@ -15,6 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.fml.ModList;
@@ -60,7 +61,7 @@ public final class BlockPickerScreen extends Screen {
             String modId = id.getNamespace();
             String modName = modNameCache.computeIfAbsent(modId, BlockPickerScreen::resolveModDisplayName);
             String displayName = block.getName().getString();
-            Item item = block.asItem();
+            Item item = resolveDisplayItem(block);
             ItemStack iconStack = item != Items.AIR ? new ItemStack(item) : ItemStack.EMPTY;
             allBlocks.add(new BlockEntryData(
                     block,
@@ -76,6 +77,23 @@ public final class BlockPickerScreen extends Screen {
             ));
         }
         allBlocks.sort(Comparator.comparing(e -> e.displayName, String.CASE_INSENSITIVE_ORDER));
+    }
+
+    public static Item resolveDisplayItem(Block block) {
+        if (block == null) {
+            return Items.AIR;
+        }
+        Item item = block.asItem();
+        if (item != Items.AIR) {
+            return item;
+        }
+        if (block instanceof LiquidBlock liquid && liquid.fluid != null) {
+            Item bucket = liquid.fluid.getBucket();
+            if (bucket != null && bucket != Items.AIR) {
+                return bucket;
+            }
+        }
+        return Items.AIR;
     }
 
     private static String resolveModDisplayName(String modId) {
