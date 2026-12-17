@@ -185,4 +185,16 @@ class TrackerConfigTest {
         assertEquals("14m", ModeHudOverlay.formatDistance(196));
         assertEquals("5m", ModeHudOverlay.formatDistance(24.9));
     }
+
+    @Test
+    void persistsTracersToggle(@TempDir Path tempDir) {
+        Path file = tempDir.resolve("oretracker.json");
+        TrackerConfig cfg = new TrackerConfig(file);
+        assertFalse(cfg.isTracersEnabled());
+        assertTrue(cfg.toggleTracers());
+
+        TrackerConfig reloaded = new TrackerConfig(file);
+        reloaded.load();
+        assertTrue(reloaded.isTracersEnabled());
+    }
 }

@@ -70,6 +70,7 @@ public final class TrackerConfig {
     private Mode mode = Mode.ORE_TRACKING;
     private int scanRadius = DEFAULT_RADIUS;
     private boolean hudEnabled = true;
+    private boolean tracersEnabled = false;
     private final Set<ResourceLocation> customBlocks = new LinkedHashSet<>();
     private final Set<ResourceLocation> oreBlacklist = new LinkedHashSet<>();
     private final Map<ResourceLocation, Integer> colorOverrides = new LinkedHashMap<>();
@@ -123,6 +124,21 @@ public final class TrackerConfig {
         this.hudEnabled = !this.hudEnabled;
         save();
         return this.hudEnabled;
+    }
+
+    public boolean isTracersEnabled() {
+        return tracersEnabled;
+    }
+
+    public void setTracersEnabled(boolean tracersEnabled) {
+        this.tracersEnabled = tracersEnabled;
+        save();
+    }
+
+    public boolean toggleTracers() {
+        this.tracersEnabled = !this.tracersEnabled;
+        save();
+        return this.tracersEnabled;
     }
 
     public Set<ResourceLocation> getCustomBlocks() {
@@ -370,6 +386,7 @@ public final class TrackerConfig {
             this.mode = Mode.parseOrDefault(data.mode);
             this.scanRadius = clampRadius(data.scanRadius);
             this.hudEnabled = data.hudEnabled;
+            this.tracersEnabled = data.tracersEnabled;
             this.customBlocks.clear();
             if (data.customBlocks != null) {
                 for (String entry : data.customBlocks) {
@@ -414,6 +431,7 @@ public final class TrackerConfig {
         data.mode = this.mode.name();
         data.scanRadius = this.scanRadius;
         data.hudEnabled = this.hudEnabled;
+        data.tracersEnabled = this.tracersEnabled;
         data.customBlocks = new ArrayList<>(this.customBlocks.size());
         for (ResourceLocation id : this.customBlocks) {
             data.customBlocks.add(id.toString());
@@ -447,6 +465,7 @@ public final class TrackerConfig {
         String mode = Mode.ORE_TRACKING.name();
         int scanRadius = DEFAULT_RADIUS;
         boolean hudEnabled = true;
+        boolean tracersEnabled = false;
         List<String> customBlocks = new ArrayList<>();
         List<String> oreBlacklist = new ArrayList<>();
         Map<String, String> colorOverrides = new LinkedHashMap<>();

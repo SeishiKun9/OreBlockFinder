@@ -42,6 +42,16 @@ public final class TrackerCommands {
                             );
                             return Command.SINGLE_SUCCESS;
                         }))
+                        .then(Commands.literal("tracers").executes(ctx -> {
+                            boolean enabled = OreTrackerMod.getConfig().toggleTracers();
+                            ctx.getSource().sendSuccess(
+                                    () -> Component.translatable(
+                                            enabled ? "command.oretracker.tracers_on" : "command.oretracker.tracers_off"
+                                    ),
+                                    false
+                            );
+                            return Command.SINGLE_SUCCESS;
+                        }))
                         .then(Commands.literal("gui").executes(ctx -> {
                             if (!OreTrackerMod.getConfig().canOpenBlockSearch()) {
                                 ctx.getSource().sendFailure(

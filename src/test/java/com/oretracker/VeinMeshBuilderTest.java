@@ -84,5 +84,22 @@ class VeinMeshBuilderTest {
                 new VeinMeshBuilder.ScannedBlock(new BlockPos(1, 64, 0), "ore:gold", 0xFFD600)
         ));
         assertEquals(24, mesh.edges().size());
+        assertEquals(2, mesh.veinCenters().size());
+    }
+
+    @Test
+    void computesOneTracerCenterPerConnectedVeinCluster() {
+        VeinMeshBuilder.VeinMesh mesh = VeinMeshBuilder.build(List.of(
+                // Cluster 1: 2 adjacent blocks at (0,0,0) and (1,0,0) -> center (1.0, 0.5, 0.5)
+                new VeinMeshBuilder.ScannedBlock(new BlockPos(0, 0, 0), "ore:diamond", 0x00E5FF),
+                new VeinMeshBuilder.ScannedBlock(new BlockPos(1, 0, 0), "ore:diamond", 0x00E5FF),
+                // Cluster 2: separate single block at (10,0,0) -> center (10.5, 0.5, 0.5)
+                new VeinMeshBuilder.ScannedBlock(new BlockPos(10, 0, 0), "ore:diamond", 0x00E5FF)
+        ));
+        assertEquals(2, mesh.veinCenters().size());
+        assertTrue(mesh.veinCenters().stream().anyMatch(c ->
+                Math.abs(c.x() - 1.0) < 1e-6 && Math.abs(c.y() - 0.5) < 1e-6 && Math.abs(c.z() - 0.5) < 1e-6));
+        assertTrue(mesh.veinCenters().stream().anyMatch(c ->
+                Math.abs(c.x() - 10.5) < 1e-6 && Math.abs(c.y() - 0.5) < 1e-6 && Math.abs(c.z() - 0.5) < 1e-6));
     }
 }
