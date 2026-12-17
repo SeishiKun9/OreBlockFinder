@@ -17,6 +17,7 @@
   "message.oretracker.blocks_on_empty": "Block Highlight: ON (no blocks picked yet - open Block Picker)",
   "message.oretracker.blocks_off": "Block Highlight: OFF",
   "command.oretracker.added": "Ore Tracker: Added %s",
+  "command.oretracker.invalid_air": "Ore Tracker: Cannot track air blocks",
   "command.oretracker.removed": "Ore Tracker: Removed %s",
   "command.oretracker.not_found": "Ore Tracker: %s was not tracked",
   "command.oretracker.cleared": "Ore Tracker: Cleared custom blocks",
