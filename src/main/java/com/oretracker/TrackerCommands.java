@@ -38,7 +38,12 @@ public final class TrackerCommands {
                         .then(Commands.literal("add")
                                 .then(Commands.argument("block", BlockStateArgument.block(buildContext))
                                         .executes(ctx -> {
-                                            Block block = BlockStateArgument.getBlock(ctx, "block").getState().getBlock();
+                                            var state = BlockStateArgument.getBlock(ctx, "block").getState();
+                                            if (state.isAir()) {
+                                                ctx.getSource().sendFailure(Component.translatable("command.oretracker.invalid_air"));
+                                                return 0;
+                                            }
+                                            Block block = state.getBlock();
                                             ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
                                             OreTrackerMod.getConfig().addCustomBlock(id);
                                             OreTrackerMod.onConfigChanged();

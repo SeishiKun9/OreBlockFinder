@@ -1,20 +1,24 @@
 package com.oretracker;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.client.model.data.ModelData;
 
 import java.util.Arrays;
 import java.util.List;
@@ -26,7 +30,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * Resolves highlight RGB colors dynamically from loaded textures:
  * - Ores (vanilla & modded): samples the matching material item sprite (ingot/gem/coal/dust/raw material),
  *   or extracts the mineral accent color from the ore block's sprite if no material item is found.
- * - Regular blocks (vanilla & modded): samples the block's own sprite (or BlockItem sprite), applying block tint.
+ * - Regular blocks (vanilla & modded): samples the block's top/side quad sprite (or BlockItem sprite),
+ *   applying BlockColors/ItemColors tint only when the sampled quad is actually tinted.
  */
 public final class BlockColorResolver {
     private static final List<String> ORE_PREFIXES = List.of(
@@ -53,8 +58,13 @@ public final class BlockColorResolver {
             "mars_",
             "poor_",
             "rich_",
-            "end_"
+            "end_",
+            "ore_"
     );
+
+    private static final Direction[] BLOCK_SAMPLE_SIDES = {
+            Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST, Direction.DOWN, null
+    };
 
     private static final Map<ResourceLocation, Integer> CACHE = new ConcurrentHashMap<>();
 
@@ -122,7 +132,7 @@ public final class BlockColorResolver {
         }
         String ns = oreId.getNamespace();
 
-        // 1. Direct lookup in the same mod namespace (covers vanilla + Mekanism/Create/Thermal/AE2 naming styles)
+        // 1. Direct lookup in the same mod namespace (covers vanilla + Mekanism/Create/Thermal/AE2/IE naming styles)
         String[] candidates = {
                 stem + "_ingot",
                 "ingot_" + stem,
@@ -193,20 +203,32 @@ public final class BlockColorResolver {
         if (model == null) {
             return null;
         }
-        TextureAtlasSprite sprite = model.getParticleIcon();
-        int[] pixels = readSpritePixels(sprite);
+
+        RandomSource rand = RandomSource.create(42L);
+        List<BakedQuad> quads = model.getQuads(null, null, rand, ModelData.EMPTY, null);
+        for (BakedQuad quad : quads) {
+            int[] pixels = readSpritePixels(quad.getSprite());
+            if (pixels == null) {
+                continue;
+            }
+            int baseRgb = averageOpaquePixels(pixels);
+            if (baseRgb < 0) {
+                continue;
+            }
+            if (quad.isTinted()) {
+                int tint = mc.getItemColors().getColor(stack, quad.getTintIndex());
+                return applyTint(baseRgb, tint);
+            }
+            return baseRgb;
+        }
+
+        TextureAtlasSprite particle = model.getParticleIcon(ModelData.EMPTY);
+        int[] pixels = readSpritePixels(particle);
         if (pixels == null) {
             return null;
         }
         int baseRgb = averageOpaquePixels(pixels);
-        if (baseRgb < 0) {
-            return null;
-        }
-        int tint = mc.getItemColors().getColor(stack, 0);
-        if (tint == -1) {
-            tint = mc.getItemColors().getColor(stack, 1);
-        }
-        return applyTint(baseRgb, tint);
+        return baseRgb < 0 ? null : baseRgb;
     }
 
     private static Integer sampleBlockSprite(Minecraft mc, BlockState state, boolean extractOreAccent) {
@@ -214,17 +236,34 @@ public final class BlockColorResolver {
         if (model == null) {
             return null;
         }
-        TextureAtlasSprite sprite = model.getParticleIcon();
-        int[] pixels = readSpritePixels(sprite);
+
+        RandomSource rand = RandomSource.create(42L);
+        for (Direction side : BLOCK_SAMPLE_SIDES) {
+            List<BakedQuad> quads = model.getQuads(state, side, rand, ModelData.EMPTY, null);
+            for (BakedQuad quad : quads) {
+                int[] pixels = readSpritePixels(quad.getSprite());
+                if (pixels == null) {
+                    continue;
+                }
+                int baseRgb = extractOreAccent ? extractOreAccentColor(pixels) : averageOpaquePixels(pixels);
+                if (baseRgb < 0) {
+                    continue;
+                }
+                if (quad.isTinted()) {
+                    int tint = mc.getBlockColors().getColor(state, null, null, quad.getTintIndex());
+                    return applyTint(baseRgb, tint);
+                }
+                return baseRgb;
+            }
+        }
+
+        TextureAtlasSprite particle = model.getParticleIcon(ModelData.EMPTY);
+        int[] pixels = readSpritePixels(particle);
         if (pixels == null) {
             return null;
         }
         int baseRgb = extractOreAccent ? extractOreAccentColor(pixels) : averageOpaquePixels(pixels);
-        if (baseRgb < 0) {
-            return null;
-        }
-        int tint = mc.getBlockColors().getColor(state, null, null, 0);
-        return applyTint(baseRgb, tint);
+        return baseRgb < 0 ? null : baseRgb;
     }
 
     private static int[] readSpritePixels(TextureAtlasSprite sprite) {
@@ -256,8 +295,8 @@ public final class BlockColorResolver {
     }
 
     /**
-     * Strips rock/dimension prefixes and "_ore" suffix to find the material stem
-     * (e.g. "deepslate_osmium_ore" -> "osmium", "ancient_debris" -> "netherite").
+     * Strips rock/dimension prefixes and "_ore"/"ore_" affixes to find the material stem
+     * (e.g. "deepslate_osmium_ore" -> "osmium", "deepslate_ore_aluminum" -> "aluminum", "ancient_debris" -> "netherite").
      */
     public static String extractMaterialStem(String orePath) {
         if (orePath == null || orePath.isEmpty()) {
@@ -282,6 +321,20 @@ public final class BlockColorResolver {
             }
         } while (stripped);
         return stem;
+    }
+
+    /**
+     * Vein merge key: groups rock/dimension variants of the same ore (e.g. diamond_ore + deepslate_diamond_ore)
+     * into one unified vein, while keeping non-ore custom blocks grouped strictly by block ID.
+     */
+    public static String veinGroupKey(ResourceLocation id, boolean isOre) {
+        if (isOre) {
+            String stem = extractMaterialStem(id.getPath());
+            if (!stem.isEmpty()) {
+                return "ore:" + id.getNamespace() + ":" + stem;
+            }
+        }
+        return "block:" + id;
     }
 
     /**

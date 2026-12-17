@@ -22,6 +22,30 @@ class BlockColorResolverTest {
         assertEquals("quartz", BlockColorResolver.extractMaterialStem("nether_quartz_ore"));
         assertEquals("uranium", BlockColorResolver.extractMaterialStem("dense_deepslate_uranium_ore"));
         assertEquals("silver", BlockColorResolver.extractMaterialStem("moon_silver_ore"));
+        assertEquals("aluminum", BlockColorResolver.extractMaterialStem("ore_aluminum"));
+        assertEquals("lead", BlockColorResolver.extractMaterialStem("deepslate_ore_lead"));
+    }
+
+    @Test
+    void groupsStoneAndDeepslateOreVariantsTogetherButKeepsCustomBlocksSeparate() {
+        var diamond = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "diamond_ore");
+        var deepslateDiamond = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "deepslate_diamond_ore");
+        var gold = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "gold_ore");
+        var chest = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "chest");
+        var trappedChest = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "trapped_chest");
+
+        assertEquals(
+                BlockColorResolver.veinGroupKey(diamond, true),
+                BlockColorResolver.veinGroupKey(deepslateDiamond, true)
+        );
+        assertNotEquals(
+                BlockColorResolver.veinGroupKey(diamond, true),
+                BlockColorResolver.veinGroupKey(gold, true)
+        );
+        assertNotEquals(
+                BlockColorResolver.veinGroupKey(chest, false),
+                BlockColorResolver.veinGroupKey(trappedChest, false)
+        );
     }
 
     @Test

@@ -8,7 +8,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -109,12 +108,24 @@ public final class BlockScanner {
         Predicate<BlockState> matcher = state -> config.matches(state, oresActive, includeCustom);
         List<VeinMeshBuilder.ScannedBlock> found = new ArrayList<>();
         int minSectionY = level.getMinSection();
+        int originSectionY = origin.getY() >> 4;
+        int sectionCount = level.getSectionsCount();
+
+        // Order vertical sections closest to player Y first so MAX_HIGHLIGHTS prioritizes nearby blocks
+        List<Integer> sectionOrder = new ArrayList<>(sectionCount);
+        for (int sIdx = 0; sIdx < sectionCount; sIdx++) {
+            int sectionBaseY = (minSectionY + sIdx) << 4;
+            if (sectionBaseY + 15 >= minY && sectionBaseY <= maxY) {
+                sectionOrder.add(sIdx);
+            }
+        }
+        sectionOrder.sort(Comparator.comparingInt(sIdx -> Math.abs((minSectionY + sIdx) - originSectionY)));
 
         outer:
         for (long[] coord : chunkCoords) {
             int cx = (int) coord[0];
             int cz = (int) coord[1];
-            LevelChunk chunk = (LevelChunk) level.getChunk(cx, cz, ChunkStatus.FULL, false);
+            LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
             if (chunk == null) {
                 continue;
             }
@@ -123,15 +134,15 @@ public final class BlockScanner {
             int baseX = cx << 4;
             int baseZ = cz << 4;
 
-            for (int sIdx = 0; sIdx < sections.length; sIdx++) {
+            for (int sIdx : sectionOrder) {
+                if (sIdx < 0 || sIdx >= sections.length) {
+                    continue;
+                }
                 LevelChunkSection section = sections[sIdx];
                 if (section == null || section.hasOnlyAir()) {
                     continue;
                 }
                 int sectionBaseY = (minSectionY + sIdx) << 4;
-                if (sectionBaseY + 15 < minY || sectionBaseY > maxY) {
-                    continue;
-                }
                 // Palette pre-check skips non-matching 16x16x16 sections in O(palette size)
                 if (!section.maybeHas(matcher)) {
                     continue;
@@ -161,7 +172,8 @@ public final class BlockScanner {
                             if (matcher.test(state)) {
                                 ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
                                 int rgb = BlockColorResolver.colorFor(state);
-                                found.add(new VeinMeshBuilder.ScannedBlock(new BlockPos(wx, wy, wz), id.toString(), rgb));
+                                String groupKey = BlockColorResolver.veinGroupKey(id, config.isOreBlock(state));
+                                found.add(new VeinMeshBuilder.ScannedBlock(new BlockPos(wx, wy, wz), groupKey, rgb));
                                 if (found.size() >= MAX_HIGHLIGHTS) {
                                     break outer;
                                 }
