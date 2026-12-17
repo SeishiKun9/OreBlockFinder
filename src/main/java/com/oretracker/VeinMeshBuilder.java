@@ -11,42 +11,24 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Merges adjacent blocks of the same type into one unified outer-hull vein mesh:
- * interior shared faces and flat coplanar grid lines are culled so clustered blocks
- * glow as a single vein instead of noisy individual cubes.
+ * Merges adjacent blocks of the same vein/type into an edge-only outer-hull outline:
+ * flat coplanar seams and interior edges are culled so only the glowing outer edges
+ * of single blocks and clustered veins are drawn.
  */
 public final class VeinMeshBuilder {
     private VeinMeshBuilder() {}
 
     public record ScannedBlock(BlockPos pos, String groupKey, int rgb) {}
 
-    public record FaceQuad(
-            int x1, int y1, int z1,
-            int x2, int y2, int z2,
-            int x3, int y3, int z3,
-            int x4, int y4, int z4,
-            int rgb
-    ) {}
-
     public record EdgeLine(int x1, int y1, int z1, int x2, int y2, int z2, int rgb) {}
 
-    public record VeinMesh(List<FaceQuad> faces, List<EdgeLine> edges) {
-        public static final VeinMesh EMPTY = new VeinMesh(Collections.emptyList(), Collections.emptyList());
+    public record VeinMesh(List<EdgeLine> edges) {
+        public static final VeinMesh EMPTY = new VeinMesh(Collections.emptyList());
 
         public boolean isEmpty() {
-            return faces.isEmpty() && edges.isEmpty();
+            return edges.isEmpty();
         }
     }
-
-    // 6 face descriptors: {dx, dy, dz, x1,y1,z1, x2,y2,z2, x3,y3,z3, x4,y4,z4}
-    private static final int[][] FACES = {
-            { 0, -1,  0,  0, 0, 0,  1, 0, 0,  1, 0, 1,  0, 0, 1}, // -Y
-            { 0,  1,  0,  0, 1, 0,  0, 1, 1,  1, 1, 1,  1, 1, 0}, // +Y
-            { 0,  0, -1,  0, 0, 0,  0, 1, 0,  1, 1, 0,  1, 0, 0}, // -Z
-            { 0,  0,  1,  0, 0, 1,  1, 0, 1,  1, 1, 1,  0, 1, 1}, // +Z
-            {-1,  0,  0,  0, 0, 0,  0, 0, 1,  0, 1, 1,  0, 1, 0}, // -X
-            { 1,  0,  0,  1, 0, 0,  1, 1, 0,  1, 1, 1,  1, 0, 1}, // +X
-    };
 
     // 12 edge descriptors: {d1x,d1y,d1z, d2x,d2y,d2z, x1,y1,z1, x2,y2,z2}
     private static final int[][] EDGES = {
@@ -78,7 +60,6 @@ public final class VeinMeshBuilder {
             g.positions.add(b.pos());
         }
 
-        List<FaceQuad> faces = new ArrayList<>();
         List<EdgeLine> edges = new ArrayList<>();
         BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
 
@@ -90,19 +71,6 @@ public final class VeinMeshBuilder {
                 int x = pos.getX();
                 int y = pos.getY();
                 int z = pos.getZ();
-
-                for (int[] f : FACES) {
-                    probe.set(x + f[0], y + f[1], z + f[2]);
-                    if (!occupied.contains(probe)) {
-                        faces.add(new FaceQuad(
-                                x + f[3],  y + f[4],  z + f[5],
-                                x + f[6],  y + f[7],  z + f[8],
-                                x + f[9],  y + f[10], z + f[11],
-                                x + f[12], y + f[13], z + f[14],
-                                rgb
-                        ));
-                    }
-                }
 
                 for (int[] e : EDGES) {
                     probe.set(x + e[0], y + e[1], z + e[2]);
@@ -129,7 +97,7 @@ public final class VeinMeshBuilder {
             }
         }
 
-        return new VeinMesh(faces, edges);
+        return new VeinMesh(edges);
     }
 
     private static final class Group {

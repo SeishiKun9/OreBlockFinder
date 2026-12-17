@@ -15,7 +15,7 @@ import net.minecraft.world.level.block.Block;
 import java.util.stream.Collectors;
 
 /**
- * Client-only /oretracker command for quick ore/block toggling and block selection from chat.
+ * Client-only /oretracker command for toggling highlight, switching modes, and managing custom blocks.
  */
 public final class TrackerCommands {
     private TrackerCommands() {}
@@ -23,15 +23,21 @@ public final class TrackerCommands {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext) {
         dispatcher.register(
                 Commands.literal("oretracker")
-                        .then(Commands.literal("ores").executes(ctx -> {
-                            OreTrackerMod.toggleOresActive();
+                        .then(Commands.literal("toggle").executes(ctx -> {
+                            OreTrackerMod.toggleHighlight();
                             return Command.SINGLE_SUCCESS;
                         }))
-                        .then(Commands.literal("blocks").executes(ctx -> {
-                            OreTrackerMod.toggleBlocksActive();
+                        .then(Commands.literal("mode").executes(ctx -> {
+                            OreTrackerMod.switchMode();
                             return Command.SINGLE_SUCCESS;
                         }))
                         .then(Commands.literal("gui").executes(ctx -> {
+                            if (!OreTrackerMod.getConfig().canOpenBlockSearch()) {
+                                ctx.getSource().sendFailure(
+                                        Component.translatable("message.oretracker.block_search_requires_block_mode")
+                                );
+                                return 0;
+                            }
                             OreTrackerMod.requestOpenPicker();
                             return Command.SINGLE_SUCCESS;
                         }))
@@ -85,11 +91,14 @@ public final class TrackerCommands {
                                     : config.getCustomBlocks().stream()
                                             .map(ResourceLocation::toString)
                                             .collect(Collectors.joining(", "));
+                            String modeLabel = config.getMode() == TrackerConfig.Mode.ORE_TRACKING
+                                    ? "Ore Tracking"
+                                    : "Block Tracking";
                             ctx.getSource().sendSuccess(
                                     () -> Component.translatable(
                                             "command.oretracker.list",
-                                            OreTrackerMod.isOresActive() ? "ON" : "OFF",
-                                            OreTrackerMod.isBlocksActive() ? "ON" : "OFF",
+                                            OreTrackerMod.isHighlightActive() ? "ON" : "OFF",
+                                            modeLabel,
                                             config.getScanRadius(),
                                             blocks
                                     ),

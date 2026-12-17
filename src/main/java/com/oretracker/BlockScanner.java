@@ -16,7 +16,7 @@ import java.util.function.Predicate;
 
 /**
  * Periodically scans loaded chunk sections around the player using palette pre-filtering
- * and builds a cached merged vein mesh so rendering stays fast.
+ * and builds a cached edge-only merged vein mesh for the active tracking mode.
  */
 public final class BlockScanner {
     // shortcut: caps scanned blocks at 2500 closest to prevent frame drops if tracking a common block like stone; raise or make configurable if needed
@@ -30,8 +30,7 @@ public final class BlockScanner {
     private int ticksSinceScan = 0;
     private BlockPos lastScanOrigin = null;
     private ClientLevel lastLevel = null;
-    private boolean lastOresActive = false;
-    private boolean lastBlocksActive = false;
+    private TrackerConfig.Mode lastMode = null;
 
     public BlockScanner(TrackerConfig config) {
         this.config = config;
@@ -49,22 +48,22 @@ public final class BlockScanner {
         this.mesh = VeinMeshBuilder.VeinMesh.EMPTY;
         this.lastScanOrigin = null;
         this.lastLevel = null;
+        this.lastMode = null;
         this.dirty = true;
     }
 
-    public void tick(ClientLevel level, Player player, boolean oresActive, boolean blocksActive) {
-        if ((!oresActive && !blocksActive) || level == null || player == null) {
+    public void tick(ClientLevel level, Player player, boolean active, TrackerConfig.Mode mode) {
+        if (!active || level == null || player == null) {
             if (!mesh.isEmpty()) {
                 clear();
             }
             return;
         }
 
-        if (level != lastLevel || oresActive != lastOresActive || blocksActive != lastBlocksActive) {
+        if (level != lastLevel || mode != lastMode) {
             dirty = true;
             lastLevel = level;
-            lastOresActive = oresActive;
-            lastBlocksActive = blocksActive;
+            lastMode = mode;
         }
 
         BlockPos origin = player.blockPosition();
@@ -75,15 +74,14 @@ public final class BlockScanner {
             return;
         }
 
-        scan(level, origin, oresActive, blocksActive);
+        scan(level, origin, mode);
         lastScanOrigin = origin;
         ticksSinceScan = 0;
         dirty = false;
     }
 
-    private void scan(ClientLevel level, BlockPos origin, boolean oresActive, boolean blocksActive) {
-        boolean includeCustom = blocksActive && !config.getCustomBlocks().isEmpty();
-        if (!oresActive && !includeCustom) {
+    private void scan(ClientLevel level, BlockPos origin, TrackerConfig.Mode mode) {
+        if (mode == TrackerConfig.Mode.BLOCK_TRACKING && config.getCustomBlocks().isEmpty()) {
             this.mesh = VeinMeshBuilder.VeinMesh.EMPTY;
             return;
         }
@@ -105,7 +103,8 @@ public final class BlockScanner {
         }
         chunkCoords.sort(Comparator.comparingLong(c -> c[2]));
 
-        Predicate<BlockState> matcher = state -> config.matches(state, oresActive, includeCustom);
+        boolean oreMode = mode == TrackerConfig.Mode.ORE_TRACKING;
+        Predicate<BlockState> matcher = state -> config.matches(state, mode);
         List<VeinMeshBuilder.ScannedBlock> found = new ArrayList<>();
         int minSectionY = level.getMinSection();
         int originSectionY = origin.getY() >> 4;
@@ -172,7 +171,7 @@ public final class BlockScanner {
                             if (matcher.test(state)) {
                                 ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
                                 int rgb = BlockColorResolver.colorFor(state);
-                                String groupKey = BlockColorResolver.veinGroupKey(id, config.isOreBlock(state));
+                                String groupKey = BlockColorResolver.veinGroupKey(id, oreMode);
                                 found.add(new VeinMeshBuilder.ScannedBlock(new BlockPos(wx, wy, wz), groupKey, rgb));
                                 if (found.size() >= MAX_HIGHLIGHTS) {
                                     break outer;

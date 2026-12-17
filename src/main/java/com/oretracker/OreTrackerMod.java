@@ -23,25 +23,25 @@ import net.neoforged.neoforge.common.NeoForge;
 public final class OreTrackerMod {
     public static final String MODID = "oretracker";
 
-    // All keybinds intentionally start UNBOUND so the user assigns their own keys in Controls.
-    public static final KeyMapping TOGGLE_ORES_KEY = new KeyMapping(
-            "key.oretracker.toggle_ores",
+    // All three keybinds intentionally start UNBOUND so the user chooses their own keys in Controls.
+    public static final KeyMapping TOGGLE_HIGHLIGHT_KEY = new KeyMapping(
+            "key.oretracker.toggle_highlight",
             KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM,
             InputConstants.UNKNOWN.getValue(),
             "key.categories.oretracker"
     );
 
-    public static final KeyMapping TOGGLE_BLOCKS_KEY = new KeyMapping(
-            "key.oretracker.toggle_blocks",
+    public static final KeyMapping SWITCH_MODE_KEY = new KeyMapping(
+            "key.oretracker.switch_mode",
             KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM,
             InputConstants.UNKNOWN.getValue(),
             "key.categories.oretracker"
     );
 
-    public static final KeyMapping PICKER_KEY = new KeyMapping(
-            "key.oretracker.picker",
+    public static final KeyMapping BLOCK_SEARCH_KEY = new KeyMapping(
+            "key.oretracker.block_search",
             KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM,
             InputConstants.UNKNOWN.getValue(),
@@ -50,8 +50,7 @@ public final class OreTrackerMod {
 
     private static TrackerConfig config;
     private static BlockScanner scanner;
-    private static boolean oresActive = false;
-    private static boolean blocksActive = false;
+    private static boolean highlightActive = false;
     private static boolean openPickerNextTick = false;
 
     public OreTrackerMod(IEventBus modBus, ModContainer container) {
@@ -80,32 +79,43 @@ public final class OreTrackerMod {
         return scanner;
     }
 
-    public static boolean isOresActive() {
-        return oresActive;
+    public static boolean isHighlightActive() {
+        return highlightActive;
     }
 
-    public static boolean isBlocksActive() {
-        return blocksActive;
+    public static TrackerConfig.Mode getMode() {
+        return config != null ? config.getMode() : TrackerConfig.Mode.ORE_TRACKING;
     }
 
-    public static void toggleOresActive() {
-        oresActive = !oresActive;
-        refreshScannerState();
+    public static void toggleHighlight() {
+        highlightActive = !highlightActive;
+        if (highlightActive) {
+            scanner.markDirty();
+        } else {
+            scanner.clear();
+        }
+        showActionBar(buildHighlightStatus());
+    }
+
+    public static void switchMode() {
+        TrackerConfig.Mode next = config.switchMode();
+        if (highlightActive) {
+            scanner.markDirty();
+        }
         showActionBar(Component.translatable(
-                oresActive ? "message.oretracker.ores_on" : "message.oretracker.ores_off"
+                next == TrackerConfig.Mode.ORE_TRACKING
+                        ? "message.oretracker.mode_ore"
+                        : "message.oretracker.mode_block"
         ));
     }
 
-    public static void toggleBlocksActive() {
-        blocksActive = !blocksActive;
-        refreshScannerState();
-        if (!blocksActive) {
-            showActionBar(Component.translatable("message.oretracker.blocks_off"));
-        } else if (config.getCustomBlocks().isEmpty()) {
-            showActionBar(Component.translatable("message.oretracker.blocks_on_empty"));
-        } else {
-            showActionBar(Component.translatable("message.oretracker.blocks_on", config.getCustomBlocks().size()));
+    public static boolean tryOpenBlockSearch(Minecraft mc) {
+        if (!config.canOpenBlockSearch()) {
+            showActionBar(Component.translatable("message.oretracker.block_search_requires_block_mode"));
+            return false;
         }
+        mc.setScreen(new BlockPickerScreen(mc.screen));
+        return true;
     }
 
     public static void onConfigChanged() {
@@ -118,12 +128,18 @@ public final class OreTrackerMod {
         openPickerNextTick = true;
     }
 
-    private static void refreshScannerState() {
-        if (oresActive || blocksActive) {
-            scanner.markDirty();
-        } else {
-            scanner.clear();
+    private static Component buildHighlightStatus() {
+        if (!highlightActive) {
+            return Component.translatable("message.oretracker.highlight_off");
         }
+        if (config.getMode() == TrackerConfig.Mode.ORE_TRACKING) {
+            return Component.translatable("message.oretracker.highlight_on_ore");
+        }
+        int count = config.getCustomBlocks().size();
+        if (count == 0) {
+            return Component.translatable("message.oretracker.highlight_on_block_empty");
+        }
+        return Component.translatable("message.oretracker.highlight_on_block", count);
     }
 
     private static void showActionBar(Component message) {
@@ -134,9 +150,9 @@ public final class OreTrackerMod {
     }
 
     private void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
-        event.register(TOGGLE_ORES_KEY);
-        event.register(TOGGLE_BLOCKS_KEY);
-        event.register(PICKER_KEY);
+        event.register(TOGGLE_HIGHLIGHT_KEY);
+        event.register(SWITCH_MODE_KEY);
+        event.register(BLOCK_SEARCH_KEY);
     }
 
     private void onRegisterReloadListeners(RegisterClientReloadListenersEvent event) {
@@ -153,29 +169,29 @@ public final class OreTrackerMod {
         }
         if (openPickerNextTick) {
             openPickerNextTick = false;
-            mc.setScreen(new BlockPickerScreen(null));
+            tryOpenBlockSearch(mc);
         }
-        while (TOGGLE_ORES_KEY.consumeClick()) {
-            toggleOresActive();
+        while (TOGGLE_HIGHLIGHT_KEY.consumeClick()) {
+            toggleHighlight();
         }
-        while (TOGGLE_BLOCKS_KEY.consumeClick()) {
-            toggleBlocksActive();
+        while (SWITCH_MODE_KEY.consumeClick()) {
+            switchMode();
         }
-        while (PICKER_KEY.consumeClick()) {
-            mc.setScreen(new BlockPickerScreen(mc.screen));
+        while (BLOCK_SEARCH_KEY.consumeClick()) {
+            tryOpenBlockSearch(mc);
         }
-        scanner.tick(mc.level, mc.player, oresActive, blocksActive);
+        scanner.tick(mc.level, mc.player, highlightActive, config.getMode());
     }
 
     private void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (oresActive || blocksActive) {
+        if (highlightActive) {
             HighlightRenderer.render(event, scanner.getMesh());
         }
     }
 
     private void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
-        oresActive = false;
-        blocksActive = false;
+        highlightActive = false;
+        openPickerNextTick = false;
         scanner.clear();
     }
 

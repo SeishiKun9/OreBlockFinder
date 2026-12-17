@@ -25,7 +25,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Client-side tracker configuration, ore/block matching, and deterministic highlight colors.
+ * Client-side tracker configuration, tracking mode, ore/block matching, and persistence.
  */
 public final class TrackerConfig {
     private static final Logger LOGGER = LoggerFactory.getLogger(OreTrackerMod.MODID);
@@ -34,7 +34,28 @@ public final class TrackerConfig {
     public static final int MAX_RADIUS = 64;
     public static final int DEFAULT_RADIUS = 24;
 
+    public enum Mode {
+        ORE_TRACKING,
+        BLOCK_TRACKING;
+
+        public Mode next() {
+            return this == ORE_TRACKING ? BLOCK_TRACKING : ORE_TRACKING;
+        }
+
+        public static Mode parseOrDefault(String raw) {
+            if (raw == null || raw.isBlank()) {
+                return ORE_TRACKING;
+            }
+            try {
+                return Mode.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                return ORE_TRACKING;
+            }
+        }
+    }
+
     private final Path configFile;
+    private Mode mode = Mode.ORE_TRACKING;
     private int scanRadius = DEFAULT_RADIUS;
     private final Set<ResourceLocation> customBlocks = new LinkedHashSet<>();
 
@@ -44,6 +65,25 @@ public final class TrackerConfig {
 
     public TrackerConfig(Path configFile) {
         this.configFile = configFile;
+    }
+
+    public Mode getMode() {
+        return mode;
+    }
+
+    public void setMode(Mode mode) {
+        this.mode = mode != null ? mode : Mode.ORE_TRACKING;
+        save();
+    }
+
+    public Mode switchMode() {
+        this.mode = this.mode.next();
+        save();
+        return this.mode;
+    }
+
+    public boolean canOpenBlockSearch() {
+        return mode == Mode.BLOCK_TRACKING;
     }
 
     public int getScanRadius() {
@@ -118,14 +158,11 @@ public final class TrackerConfig {
         return customBlocks.contains(BuiltInRegistries.BLOCK.getKey(block));
     }
 
-    public boolean matches(BlockState state, boolean includeOres, boolean includeCustomBlocks) {
+    public boolean matches(BlockState state, Mode activeMode) {
         if (state.isAir()) {
             return false;
         }
-        if (includeCustomBlocks && isSelectedCustomBlock(state)) {
-            return true;
-        }
-        return includeOres && isOreBlock(state);
+        return activeMode == Mode.BLOCK_TRACKING ? isSelectedCustomBlock(state) : isOreBlock(state);
     }
 
     /**
@@ -187,6 +224,7 @@ public final class TrackerConfig {
             if (data == null) {
                 return;
             }
+            this.mode = Mode.parseOrDefault(data.mode);
             this.scanRadius = clampRadius(data.scanRadius);
             this.customBlocks.clear();
             if (data.customBlocks != null) {
@@ -207,6 +245,7 @@ public final class TrackerConfig {
 
     public void save() {
         StoredData data = new StoredData();
+        data.mode = this.mode.name();
         data.scanRadius = this.scanRadius;
         data.customBlocks = new ArrayList<>(this.customBlocks.size());
         for (ResourceLocation id : this.customBlocks) {
@@ -230,6 +269,7 @@ public final class TrackerConfig {
     }
 
     private static final class StoredData {
+        String mode = Mode.ORE_TRACKING.name();
         int scanRadius = DEFAULT_RADIUS;
         List<String> customBlocks = new ArrayList<>();
     }
