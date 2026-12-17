@@ -32,6 +32,16 @@ public final class TrackerCommands {
                             OreTrackerMod.switchMode();
                             return Command.SINGLE_SUCCESS;
                         }))
+                        .then(Commands.literal("hud").executes(ctx -> {
+                            boolean enabled = OreTrackerMod.getConfig().toggleHud();
+                            ctx.getSource().sendSuccess(
+                                    () -> Component.translatable(
+                                            enabled ? "command.oretracker.hud_on" : "command.oretracker.hud_off"
+                                    ),
+                                    false
+                            );
+                            return Command.SINGLE_SUCCESS;
+                        }))
                         .then(Commands.literal("gui").executes(ctx -> {
                             if (!OreTrackerMod.getConfig().canOpenBlockSearch()) {
                                 ctx.getSource().sendFailure(

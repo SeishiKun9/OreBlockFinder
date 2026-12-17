@@ -69,6 +69,7 @@ public final class TrackerConfig {
     private final Path configFile;
     private Mode mode = Mode.ORE_TRACKING;
     private int scanRadius = DEFAULT_RADIUS;
+    private boolean hudEnabled = true;
     private final Set<ResourceLocation> customBlocks = new LinkedHashSet<>();
     private final Set<ResourceLocation> oreBlacklist = new LinkedHashSet<>();
     private final Map<ResourceLocation, Integer> colorOverrides = new LinkedHashMap<>();
@@ -107,6 +108,21 @@ public final class TrackerConfig {
     public void setScanRadius(int radius) {
         this.scanRadius = clampRadius(radius);
         save();
+    }
+
+    public boolean isHudEnabled() {
+        return hudEnabled;
+    }
+
+    public void setHudEnabled(boolean hudEnabled) {
+        this.hudEnabled = hudEnabled;
+        save();
+    }
+
+    public boolean toggleHud() {
+        this.hudEnabled = !this.hudEnabled;
+        save();
+        return this.hudEnabled;
     }
 
     public Set<ResourceLocation> getCustomBlocks() {
@@ -353,6 +369,7 @@ public final class TrackerConfig {
             }
             this.mode = Mode.parseOrDefault(data.mode);
             this.scanRadius = clampRadius(data.scanRadius);
+            this.hudEnabled = data.hudEnabled;
             this.customBlocks.clear();
             if (data.customBlocks != null) {
                 for (String entry : data.customBlocks) {
@@ -396,6 +413,7 @@ public final class TrackerConfig {
         StoredData data = new StoredData();
         data.mode = this.mode.name();
         data.scanRadius = this.scanRadius;
+        data.hudEnabled = this.hudEnabled;
         data.customBlocks = new ArrayList<>(this.customBlocks.size());
         for (ResourceLocation id : this.customBlocks) {
             data.customBlocks.add(id.toString());
@@ -428,6 +446,7 @@ public final class TrackerConfig {
     private static final class StoredData {
         String mode = Mode.ORE_TRACKING.name();
         int scanRadius = DEFAULT_RADIUS;
+        boolean hudEnabled = true;
         List<String> customBlocks = new ArrayList<>();
         List<String> oreBlacklist = new ArrayList<>();
         Map<String, String> colorOverrides = new LinkedHashMap<>();

@@ -20,6 +20,8 @@
   "screen.oretracker.filter_hidden_ores": "Filter: Hidden Only",
   "screen.oretracker.tab_blocks": "Tab: Custom Blocks",
   "screen.oretracker.tab_ore_filter": "Tab: Ore Filter",
+  "screen.oretracker.hud_on": "HUD: ON",
+  "screen.oretracker.hud_off": "HUD: OFF",
   "message.oretracker.highlight_off": "Ore Tracker: Highlight OFF",
   "message.oretracker.highlight_on_ore": "Ore Tracker: Highlight ON (Ore Tracking)",
   "message.oretracker.highlight_on_block": "Ore Tracker: Highlight ON (Block Tracking - %s block(s))",
@@ -41,5 +43,7 @@
   "command.oretracker.ore_unignored": "Ore Tracker: Restored %s in Ore Mode",
   "command.oretracker.ore_not_ignored": "Ore Tracker: %s was not hidden",
   "command.oretracker.ore_ignore_cleared": "Ore Tracker: Cleared hidden ore filter",
-  "command.oretracker.ore_ignore_list": "Ore Tracker hidden ores: %s"
+  "command.oretracker.ore_ignore_list": "Ore Tracker hidden ores: %s",
+  "command.oretracker.hud_on": "Ore Tracker: Mode HUD ON",
+  "command.oretracker.hud_off": "Ore Tracker: Mode HUD OFF"
 }

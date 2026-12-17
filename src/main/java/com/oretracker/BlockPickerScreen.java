@@ -219,21 +219,26 @@ public final class BlockPickerScreen extends Screen {
         addRenderableWidget(clearButton);
 
         int row2Y = 70;
-        int halfWidth = (listWidth - gap) / 2;
+        int thirdWidth = (listWidth - gap * 2) / 3;
         addRenderableWidget(Button.builder(tabButtonLabel(), btn -> {
             oreFilterTab = !oreFilterTab;
             btn.setMessage(tabButtonLabel());
             filterButton.setMessage(filterButtonLabel());
             clearButton.active = hasActiveItemsInTab(config);
             rebuildList(searchBox.getValue());
-        }).bounds(left, row2Y, halfWidth, 20).build());
+        }).bounds(left, row2Y, thirdWidth, 20).build());
 
         filterButton = Button.builder(filterButtonLabel(), btn -> {
             selectedOnly = !selectedOnly;
             btn.setMessage(filterButtonLabel());
             rebuildList(searchBox.getValue());
-        }).bounds(left + halfWidth + gap, row2Y, listWidth - halfWidth - gap, 20).build();
+        }).bounds(left + thirdWidth + gap, row2Y, thirdWidth, 20).build();
         addRenderableWidget(filterButton);
+
+        addRenderableWidget(Button.builder(hudButtonLabel(config), btn -> {
+            config.toggleHud();
+            btn.setMessage(hudButtonLabel(config));
+        }).bounds(left + (thirdWidth + gap) * 2, row2Y, listWidth - (thirdWidth + gap) * 2, 20).build());
 
         int listTop = 94;
         int listBottom = this.height - 34;
@@ -287,6 +292,12 @@ public final class BlockPickerScreen extends Screen {
 
     private boolean hasActiveItemsInTab(TrackerConfig config) {
         return oreFilterTab ? !config.getOreBlacklist().isEmpty() : !config.getCustomBlocks().isEmpty();
+    }
+
+    private static Component hudButtonLabel(TrackerConfig config) {
+        return Component.translatable(
+                config.isHudEnabled() ? "screen.oretracker.hud_on" : "screen.oretracker.hud_off"
+        );
     }
 
     private Component tabButtonLabel() {
