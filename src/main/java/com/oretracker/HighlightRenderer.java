@@ -10,16 +10,23 @@ import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.joml.Vector3f;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.OptionalDouble;
 
 /**
  * Renders glowing through-wall outer edges only (no solid face fill)
- * for both single blocks and merged multi-block veins.
+ * for both single blocks and merged multi-block veins, plus optional vein tracer lines.
  */
 public final class HighlightRenderer {
-    private static final RenderType THROUGH_WALL_LINES = GlowRenderTypes.createThroughWallLines();
+    private static final RenderType THROUGH_WALL_LINES = GlowRenderTypes.createThroughWallLines(3.0, "oretracker_vein_edge_glow");
+    private static final RenderType THROUGH_WALL_TRACERS = GlowRenderTypes.createThroughWallLines(1.5, "oretracker_vein_tracers");
     private static final float EDGE_ALPHA = 1.0f;
+    private static final float TRACER_ALPHA = 0.65f;
+    private static final int MAX_TRACERS = 24;
 
     private HighlightRenderer() {}
 
@@ -65,7 +72,58 @@ public final class HighlightRenderer {
         }
 
         bufferSource.endBatch(THROUGH_WALL_LINES);
+
+        TrackerConfig config = OreTrackerMod.getConfig();
+        if (config != null && config.isTracersEnabled() && !mesh.veinCenters().isEmpty()) {
+            renderTracers(pose, bufferSource, cam, event.getCamera().getLookVector(), mesh.veinCenters());
+        }
+
         poseStack.popPose();
+    }
+
+    private static void renderTracers(PoseStack.Pose pose, MultiBufferSource.BufferSource bufferSource,
+                                      Vec3 cam, Vector3f look, List<VeinMeshBuilder.VeinCenter> centers) {
+        List<VeinMeshBuilder.VeinCenter> nearest = centers;
+        if (centers.size() > MAX_TRACERS) {
+            nearest = new ArrayList<>(centers);
+            nearest.sort(Comparator.comparingDouble(c -> {
+                double dx = c.x() - cam.x;
+                double dy = c.y() - cam.y;
+                double dz = c.z() - cam.z;
+                return dx * dx + dy * dy + dz * dz;
+            }));
+            nearest = nearest.subList(0, MAX_TRACERS);
+        }
+
+        float sx = look.x() * 0.5f;
+        float sy = look.y() * 0.5f;
+        float sz = look.z() * 0.5f;
+        VertexConsumer tracerConsumer = bufferSource.getBuffer(THROUGH_WALL_TRACERS);
+
+        for (VeinMeshBuilder.VeinCenter c : nearest) {
+            float tx = (float) (c.x() - cam.x);
+            float ty = (float) (c.y() - cam.y);
+            float tz = (float) (c.z() - cam.z);
+
+            float dx = tx - sx;
+            float dy = ty - sy;
+            float dz = tz - sz;
+            float len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (len < 1e-4f) {
+                continue;
+            }
+            float nx = dx / len;
+            float ny = dy / len;
+            float nz = dz / len;
+
+            float r = ((c.rgb() >> 16) & 0xFF) / 255.0f;
+            float g = ((c.rgb() >> 8) & 0xFF) / 255.0f;
+            float b = (c.rgb() & 0xFF) / 255.0f;
+
+            tracerConsumer.addVertex(pose, sx, sy, sz).setColor(r, g, b, TRACER_ALPHA).setNormal(pose, nx, ny, nz);
+            tracerConsumer.addVertex(pose, tx, ty, tz).setColor(r, g, b, TRACER_ALPHA).setNormal(pose, nx, ny, nz);
+        }
+        bufferSource.endBatch(THROUGH_WALL_TRACERS);
     }
 
     /**
@@ -77,10 +135,10 @@ public final class HighlightRenderer {
             super(name, format, mode, bufferSize, affectsCrumbling, sortOnUpload, setupState, clearState);
         }
 
-        static RenderType createThroughWallLines() {
+        static RenderType createThroughWallLines(double width, String name) {
             CompositeState state = CompositeState.builder()
                     .setShaderState(RENDERTYPE_LINES_SHADER)
-                    .setLineState(new RenderStateShard.LineStateShard(OptionalDouble.of(3.0)))
+                    .setLineState(new RenderStateShard.LineStateShard(OptionalDouble.of(width)))
                     .setLayeringState(VIEW_OFFSET_Z_LAYERING)
                     .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
                     .setOutputState(ITEM_ENTITY_TARGET)
@@ -90,7 +148,7 @@ public final class HighlightRenderer {
                     .createCompositeState(false);
 
             return RenderType.create(
-                    "oretracker_vein_edge_glow",
+                    name,
                     DefaultVertexFormat.POSITION_COLOR_NORMAL,
                     VertexFormat.Mode.LINES,
                     1536,

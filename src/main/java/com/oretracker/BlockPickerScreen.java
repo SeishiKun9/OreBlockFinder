@@ -219,26 +219,31 @@ public final class BlockPickerScreen extends Screen {
         addRenderableWidget(clearButton);
 
         int row2Y = 70;
-        int thirdWidth = (listWidth - gap * 2) / 3;
+        int r2BtnW = (listWidth - gap * 3) / 4;
         addRenderableWidget(Button.builder(tabButtonLabel(), btn -> {
             oreFilterTab = !oreFilterTab;
             btn.setMessage(tabButtonLabel());
             filterButton.setMessage(filterButtonLabel());
             clearButton.active = hasActiveItemsInTab(config);
             rebuildList(searchBox.getValue());
-        }).bounds(left, row2Y, thirdWidth, 20).build());
+        }).bounds(left, row2Y, r2BtnW, 20).build());
 
         filterButton = Button.builder(filterButtonLabel(), btn -> {
             selectedOnly = !selectedOnly;
             btn.setMessage(filterButtonLabel());
             rebuildList(searchBox.getValue());
-        }).bounds(left + thirdWidth + gap, row2Y, thirdWidth, 20).build();
+        }).bounds(left + (r2BtnW + gap), row2Y, r2BtnW, 20).build();
         addRenderableWidget(filterButton);
 
         addRenderableWidget(Button.builder(hudButtonLabel(config), btn -> {
             config.toggleHud();
             btn.setMessage(hudButtonLabel(config));
-        }).bounds(left + (thirdWidth + gap) * 2, row2Y, listWidth - (thirdWidth + gap) * 2, 20).build());
+        }).bounds(left + (r2BtnW + gap) * 2, row2Y, r2BtnW, 20).build());
+
+        addRenderableWidget(Button.builder(tracersButtonLabel(config), btn -> {
+            config.toggleTracers();
+            btn.setMessage(tracersButtonLabel(config));
+        }).bounds(left + (r2BtnW + gap) * 3, row2Y, listWidth - (r2BtnW + gap) * 3, 20).build());
 
         int listTop = 94;
         int listBottom = this.height - 34;
@@ -297,6 +302,12 @@ public final class BlockPickerScreen extends Screen {
     private static Component hudButtonLabel(TrackerConfig config) {
         return Component.translatable(
                 config.isHudEnabled() ? "screen.oretracker.hud_on" : "screen.oretracker.hud_off"
+        );
+    }
+
+    private static Component tracersButtonLabel(TrackerConfig config) {
+        return Component.translatable(
+                config.isTracersEnabled() ? "screen.oretracker.tracers_on" : "screen.oretracker.tracers_off"
         );
     }
 

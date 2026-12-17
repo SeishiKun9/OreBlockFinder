@@ -2,8 +2,10 @@ package com.oretracker;
 
 import net.minecraft.core.BlockPos;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -23,13 +25,19 @@ public final class VeinMeshBuilder {
 
     public record EdgeLine(int x1, int y1, int z1, int x2, int y2, int z2, int rgb) {}
 
-    public record VeinMesh(List<EdgeLine> edges) {
-        public static final VeinMesh EMPTY = new VeinMesh(Collections.emptyList());
+    public record VeinCenter(double x, double y, double z, int rgb) {}
+
+    public record VeinMesh(List<EdgeLine> edges, List<VeinCenter> veinCenters) {
+        public static final VeinMesh EMPTY = new VeinMesh(Collections.emptyList(), Collections.emptyList());
 
         public boolean isEmpty() {
-            return edges.isEmpty();
+            return edges.isEmpty() && veinCenters.isEmpty();
         }
     }
+
+    private static final int[][] NEIGHBORS = {
+            {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}
+    };
 
     // 12 edge descriptors: {axis (0=X,1=Y,2=Z), d1x,d1y,d1z, d2x,d2y,d2z, x1,y1,z1}
     private static final int[][] EDGES = {
@@ -64,6 +72,7 @@ public final class VeinMeshBuilder {
         }
 
         List<EdgeLine> mergedEdges = new ArrayList<>();
+        List<VeinCenter> veinCenters = new ArrayList<>();
         BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
 
         for (Group group : groups.values()) {
@@ -133,9 +142,54 @@ public final class VeinMeshBuilder {
                 }
                 mergedEdges.add(createEdge(track, runStart, runEnd, rgb));
             }
+
+            // Compute one centroid per connected vein cluster for clean tracer lines
+            computeConnectedCentroids(occupied, rgb, veinCenters);
         }
 
-        return new VeinMesh(mergedEdges);
+        return new VeinMesh(mergedEdges, veinCenters);
+    }
+
+    private static void computeConnectedCentroids(Set<BlockPos> occupied, int rgb, List<VeinCenter> out) {
+        Set<BlockPos> visited = new HashSet<>(occupied.size());
+        Deque<BlockPos> queue = new ArrayDeque<>();
+        BlockPos.MutableBlockPos neighbor = new BlockPos.MutableBlockPos();
+
+        for (BlockPos start : occupied) {
+            if (!visited.add(start)) {
+                continue;
+            }
+            queue.add(start);
+            long sumX = 0;
+            long sumY = 0;
+            long sumZ = 0;
+            int count = 0;
+
+            while (!queue.isEmpty()) {
+                BlockPos cur = queue.poll();
+                sumX += cur.getX();
+                sumY += cur.getY();
+                sumZ += cur.getZ();
+                count++;
+
+                for (int[] d : NEIGHBORS) {
+                    neighbor.set(cur.getX() + d[0], cur.getY() + d[1], cur.getZ() + d[2]);
+                    if (occupied.contains(neighbor)) {
+                        BlockPos next = neighbor.immutable();
+                        if (visited.add(next)) {
+                            queue.add(next);
+                        }
+                    }
+                }
+            }
+
+            out.add(new VeinCenter(
+                    (sumX / (double) count) + 0.5,
+                    (sumY / (double) count) + 0.5,
+                    (sumZ / (double) count) + 0.5,
+                    rgb
+            ));
+        }
     }
 
     private static EdgeLine createEdge(LineTrack track, int start, int end, int rgb) {
