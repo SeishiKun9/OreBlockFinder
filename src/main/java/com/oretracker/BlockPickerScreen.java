@@ -10,6 +10,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
@@ -57,8 +60,11 @@ public final class BlockPickerScreen extends Screen {
             String modId = id.getNamespace();
             String modName = modNameCache.computeIfAbsent(modId, BlockPickerScreen::resolveModDisplayName);
             String displayName = block.getName().getString();
+            Item item = block.asItem();
+            ItemStack iconStack = item != Items.AIR ? new ItemStack(item) : ItemStack.EMPTY;
             allBlocks.add(new BlockEntryData(
                     block,
+                    iconStack,
                     id,
                     displayName,
                     modId,
@@ -190,7 +196,7 @@ public final class BlockPickerScreen extends Screen {
         int listTop = 74;
         int listBottom = this.height - 34;
         int listHeight = Math.max(40, listBottom - listTop);
-        blockList = new BlockListWidget(this.minecraft, this.width, listHeight, listTop, 26, listWidth);
+        blockList = new BlockListWidget(this.minecraft, this.width, listHeight, listTop, 28, listWidth);
         addRenderableWidget(blockList);
 
         addRenderableWidget(Button.builder(
@@ -291,6 +297,7 @@ public final class BlockPickerScreen extends Screen {
 
     private record BlockEntryData(
             Block block,
+            ItemStack iconStack,
             ResourceLocation id,
             String displayName,
             String modId,
@@ -350,23 +357,32 @@ public final class BlockPickerScreen extends Screen {
                     graphics.fill(left, top, left + width, top + height - 2, 0x22FFFFFF);
                 }
 
-                // 1px light border keeps dark/black swatches (e.g. coal ore, obsidian) clearly visible
-                graphics.fill(left + 3, top + 4, left + 17, top + 18, 0x88CCCCCC);
-                int swatchColor = 0xFF000000 | BlockColorResolver.colorFor(data.block);
-                graphics.fill(left + 4, top + 5, left + 16, top + 17, swatchColor);
+                int glowColor = 0xFF000000 | BlockColorResolver.colorFor(data.block);
+                // Left edge bar previews the block's glow color (with thin light border so black/dark colors stay visible)
+                graphics.fill(left + 2, top + 4, left + 6, top + 22, 0x88CCCCCC);
+                graphics.fill(left + 3, top + 5, left + 5, top + 21, glowColor);
+
+                if (!data.iconStack.isEmpty()) {
+                    graphics.renderFakeItem(data.iconStack, left + 9, top + 5);
+                } else {
+                    // Fallback tile for itemless blocks (e.g. water, lava, fire, portals)
+                    graphics.fill(left + 9, top + 5, left + 25, top + 21, 0x88CCCCCC);
+                    graphics.fill(left + 10, top + 6, left + 24, top + 20, glowColor);
+                }
 
                 String badge = "[ON]";
                 int rightReserve = selected ? font.width(badge) + 12 : 6;
-                int maxTextWidth = Math.max(40, width - 22 - rightReserve);
+                int textLeft = left + 29;
+                int maxTextWidth = Math.max(40, width - 29 - rightReserve);
 
                 String titleText = ellipsize(data.displayName, maxTextWidth);
                 String subtitleText = ellipsize(data.modName + "  \u2022  " + data.id, maxTextWidth);
-                graphics.drawString(font, titleText, left + 22, top + 3, 0xFFFFFF, false);
-                graphics.drawString(font, subtitleText, left + 22, top + 13, 0xAAAAAA, false);
+                graphics.drawString(font, titleText, textLeft, top + 4, 0xFFFFFF, false);
+                graphics.drawString(font, subtitleText, textLeft, top + 14, 0xAAAAAA, false);
 
                 if (selected) {
                     int badgeWidth = font.width(badge);
-                    graphics.drawString(font, badge, left + width - badgeWidth - 6, top + 8, 0x55FF55, false);
+                    graphics.drawString(font, badge, left + width - badgeWidth - 6, top + 9, 0x55FF55, false);
                 }
             }
 
