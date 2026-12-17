@@ -41,6 +41,7 @@ public final class BlockPickerScreen extends Screen {
     private Button blocksToggleButton;
     private Button radiusButton;
     private Button clearButton;
+    private boolean selectedOnly = false;
     private int shownCount = 0;
 
     public BlockPickerScreen(Screen parent) {
@@ -211,7 +212,14 @@ public final class BlockPickerScreen extends Screen {
         clearButton.active = !config.getCustomBlocks().isEmpty();
         addRenderableWidget(clearButton);
 
-        int listTop = 74;
+        int row2Y = 70;
+        addRenderableWidget(Button.builder(filterButtonLabel(), btn -> {
+            selectedOnly = !selectedOnly;
+            btn.setMessage(filterButtonLabel());
+            rebuildList(searchBox.getValue());
+        }).bounds(left, row2Y, listWidth, 20).build());
+
+        int listTop = 94;
         int listBottom = this.height - 34;
         int listHeight = Math.max(40, listBottom - listTop);
         blockList = new BlockListWidget(this.minecraft, this.width, listHeight, listTop, 28, listWidth);
@@ -236,10 +244,14 @@ public final class BlockPickerScreen extends Screen {
         List<BlockEntryData> others = new ArrayList<>();
 
         for (BlockEntryData entry : allBlocks) {
-            if (!matchesQuery(query, entry.displayNameLower, entry.modIdLower, entry.modNameLower, entry.fullIdLower)) {
+            boolean isSelected = config.isCustomBlock(entry.id);
+            boolean queryMatched = matchesQuery(
+                    query, entry.displayNameLower, entry.modIdLower, entry.modNameLower, entry.fullIdLower
+            );
+            if (!shouldIncludeEntry(selectedOnly, isSelected, queryMatched)) {
                 continue;
             }
-            if (config.isCustomBlock(entry.id)) {
+            if (isSelected) {
                 selected.add(entry);
             } else {
                 others.add(entry);
@@ -248,6 +260,16 @@ public final class BlockPickerScreen extends Screen {
 
         this.shownCount = selected.size() + others.size();
         blockList.replaceEntries(selected, others);
+    }
+
+    public static boolean shouldIncludeEntry(boolean selectedOnly, boolean isSelected, boolean queryMatched) {
+        return queryMatched && (!selectedOnly || isSelected);
+    }
+
+    private Component filterButtonLabel() {
+        return Component.translatable(
+                selectedOnly ? "screen.oretracker.filter_selected" : "screen.oretracker.filter_all"
+        );
     }
 
     private String ellipsize(String text, int maxWidth) {
@@ -411,6 +433,9 @@ public final class BlockPickerScreen extends Screen {
                     config.toggleCustomBlock(data.id);
                     OreTrackerMod.onConfigChanged();
                     clearButton.active = !config.getCustomBlocks().isEmpty();
+                    if (selectedOnly) {
+                        rebuildList(searchBox.getValue());
+                    }
                     // Keep search box focused so the user can keep typing right after toggling a block
                     BlockPickerScreen.this.setFocused(searchBox);
                     return true;

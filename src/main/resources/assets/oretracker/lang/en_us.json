@@ -13,6 +13,8 @@
   "screen.oretracker.pick_target": "Looked-At",
   "screen.oretracker.pick_target_tooltip": "Toggle %s (%s)",
   "screen.oretracker.clear": "Clear",
+  "screen.oretracker.filter_all": "Filter: All Blocks",
+  "screen.oretracker.filter_selected": "Filter: Selected Only",
   "message.oretracker.highlight_off": "Ore Tracker: Highlight OFF",
   "message.oretracker.highlight_on_ore": "Ore Tracker: Highlight ON (Ore Tracking)",
   "message.oretracker.highlight_on_block": "Ore Tracker: Highlight ON (Block Tracking - %s block(s))",

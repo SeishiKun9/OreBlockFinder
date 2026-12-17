@@ -115,4 +115,12 @@ class TrackerConfigTest {
         assertEquals(net.minecraft.world.item.Items.AIR,
                 BlockPickerScreen.resolveDisplayItem(net.minecraft.world.level.block.Blocks.AIR));
     }
+
+    @Test
+    void selectedOnlyFilterRestrictsListToSelectedMatches() {
+        assertTrue(BlockPickerScreen.shouldIncludeEntry(false, false, true));
+        assertTrue(BlockPickerScreen.shouldIncludeEntry(true, true, true));
+        assertFalse(BlockPickerScreen.shouldIncludeEntry(true, false, true));
+        assertFalse(BlockPickerScreen.shouldIncludeEntry(true, true, false));
+    }
 }
