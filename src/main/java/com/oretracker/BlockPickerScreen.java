@@ -186,13 +186,17 @@ public final class BlockPickerScreen extends Screen {
                 Component.translatable("screen.oretracker.pick_target"),
                 btn -> {
                     if (lookedAtId != null) {
-                        config.toggleCustomBlock(lookedAtId);
+                        if (oreFilterTab) {
+                            config.toggleOreBlacklist(lookedAtId);
+                        } else {
+                            config.toggleCustomBlock(lookedAtId);
+                            if (presetButton != null) {
+                                presetButton.setMessage(presetButtonLabel(config));
+                            }
+                        }
                         OreTrackerMod.onConfigChanged();
                         rebuildList(searchBox.getValue());
                         clearButton.active = hasActiveItemsInTab(config);
-                        if (presetButton != null) {
-                            presetButton.setMessage(presetButtonLabel(config));
-                        }
                     }
                 }
         ).bounds(left + (btnWidth + gap) * 2, rowY, btnWidth, 20).build();
@@ -232,6 +236,9 @@ public final class BlockPickerScreen extends Screen {
             btn.setMessage(tabButtonLabel());
             filterButton.setMessage(filterButtonLabel());
             clearButton.active = hasActiveItemsInTab(config);
+            if (presetButton != null) {
+                presetButton.active = !oreFilterTab;
+            }
             rebuildList(searchBox.getValue());
         }).bounds(left, row2Y, r2BtnW, 20).build());
 
@@ -260,12 +267,13 @@ public final class BlockPickerScreen extends Screen {
             clearButton.active = hasActiveItemsInTab(config);
             rebuildList(searchBox.getValue());
         }).bounds(left, row3Y, listWidth, 20).build();
+        presetButton.active = !oreFilterTab;
         presetButton.setTooltip(Tooltip.create(Component.translatable("screen.oretracker.preset_tooltip")));
         addRenderableWidget(presetButton);
 
         int listTop = 116;
-        int listBottom = this.height - 34;
-        int listHeight = Math.max(40, listBottom - listTop);
+        int listBottom = this.height - 32;
+        int listHeight = Math.max(28, listBottom - listTop);
         blockList = new BlockListWidget(this.minecraft, this.width, listHeight, listTop, 28, listWidth);
         addRenderableWidget(blockList);
 

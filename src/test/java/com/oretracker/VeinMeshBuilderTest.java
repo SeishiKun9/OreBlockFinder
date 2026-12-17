@@ -102,4 +102,15 @@ class VeinMeshBuilderTest {
         assertTrue(mesh.veinCenters().stream().anyMatch(c ->
                 Math.abs(c.x() - 10.5) < 1e-6 && Math.abs(c.y() - 0.5) < 1e-6 && Math.abs(c.z() - 0.5) < 1e-6));
     }
+
+    @Test
+    void sameOreWithDifferentCustomOverrideColorsStaySeparate() {
+        VeinMeshBuilder.VeinMesh mesh = VeinMeshBuilder.build(List.of(
+                new VeinMeshBuilder.ScannedBlock(new BlockPos(0, 0, 0), "ore:coal", 0xFFFFFF),
+                new VeinMeshBuilder.ScannedBlock(new BlockPos(1, 0, 0), "ore:coal", 0x16161A)
+        ));
+        assertEquals(24, mesh.edges().size());
+        assertTrue(mesh.edges().stream().anyMatch(e -> e.rgb() == 0xFFFFFF));
+        assertTrue(mesh.edges().stream().anyMatch(e -> e.rgb() == 0x16161A));
+    }
 }

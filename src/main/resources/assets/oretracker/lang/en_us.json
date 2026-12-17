@@ -54,6 +54,7 @@
   "command.oretracker.tracers_off": "Ore Tracker: Vein Tracers OFF",
   "command.oretracker.preset_list": "Ore Tracker | Active preset: %s | Presets: %s",
   "command.oretracker.preset_used": "Ore Tracker: Switched to preset '%s'",
+  "command.oretracker.preset_not_found": "Ore Tracker: Preset '%s' not found (use /oretracker preset save <name> to create one)",
   "command.oretracker.preset_saved": "Ore Tracker: Saved current blocks as preset '%s'",
   "command.oretracker.preset_deleted": "Ore Tracker: Deleted preset '%s'",
   "command.oretracker.preset_delete_failed": "Ore Tracker: Could not delete preset '%s' (missing or last remaining)"

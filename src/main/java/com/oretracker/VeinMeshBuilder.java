@@ -60,14 +60,17 @@ public final class VeinMeshBuilder {
 
     private record LineTrack(int axis, int fixedA, int fixedB) {}
 
+    private record GroupKey(String veinKey, int rgb) {}
+
     public static VeinMesh build(List<ScannedBlock> blocks) {
         if (blocks.isEmpty()) {
             return VeinMesh.EMPTY;
         }
 
-        Map<String, Group> groups = new HashMap<>();
+        // Group by (veinKey, rgb) so custom color overrides on one variant never get stomped by another
+        Map<GroupKey, Group> groups = new HashMap<>();
         for (ScannedBlock b : blocks) {
-            Group g = groups.computeIfAbsent(b.groupKey(), k -> new Group(b.rgb()));
+            Group g = groups.computeIfAbsent(new GroupKey(b.groupKey(), b.rgb()), k -> new Group(b.rgb()));
             g.positions.add(b.pos());
         }
 

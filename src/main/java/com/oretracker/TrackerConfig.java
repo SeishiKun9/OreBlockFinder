@@ -177,12 +177,11 @@ public final class TrackerConfig {
     }
 
     public boolean selectPreset(String name) {
-        String clean = sanitizePresetName(name);
-        if (clean == null) {
+        String existing = findPresetKey(name);
+        if (existing == null) {
             return false;
         }
-        presets.computeIfAbsent(clean, k -> new LinkedHashSet<>());
-        this.activePreset = clean;
+        this.activePreset = existing;
         save();
         return true;
     }
@@ -205,23 +204,41 @@ public final class TrackerConfig {
         if (clean == null) {
             return false;
         }
-        presets.put(clean, new LinkedHashSet<>(activeBlocksMutable()));
-        this.activePreset = clean;
+        String key = findPresetKey(clean);
+        String targetKey = key != null ? key : clean;
+        presets.put(targetKey, new LinkedHashSet<>(activeBlocksMutable()));
+        this.activePreset = targetKey;
         save();
         return true;
     }
 
     public boolean deletePreset(String name) {
-        String clean = sanitizePresetName(name);
-        if (clean == null || !presets.containsKey(clean) || presets.size() <= 1) {
+        String existing = findPresetKey(name);
+        if (existing == null || presets.size() <= 1) {
             return false;
         }
-        presets.remove(clean);
-        if (clean.equals(activePreset)) {
+        presets.remove(existing);
+        if (existing.equals(activePreset)) {
             activePreset = presets.keySet().iterator().next();
         }
         save();
         return true;
+    }
+
+    private String findPresetKey(String name) {
+        String clean = sanitizePresetName(name);
+        if (clean == null) {
+            return null;
+        }
+        if (presets.containsKey(clean)) {
+            return clean;
+        }
+        for (String existing : presets.keySet()) {
+            if (existing.equalsIgnoreCase(clean)) {
+                return existing;
+            }
+        }
+        return null;
     }
 
     private static String sanitizePresetName(String name) {
