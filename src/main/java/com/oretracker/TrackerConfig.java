@@ -1,0 +1,228 @@
+package com.oretracker;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforge.common.Tags;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * Client-side tracker configuration, ore/block matching, and deterministic highlight colors.
+ */
+public final class TrackerConfig {
+    private static final Logger LOGGER = LoggerFactory.getLogger(OreTrackerMod.MODID);
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    public static final int MIN_RADIUS = 8;
+    public static final int MAX_RADIUS = 64;
+    public static final int DEFAULT_RADIUS = 24;
+
+    private final Path configFile;
+    private int scanRadius = DEFAULT_RADIUS;
+    private final Set<ResourceLocation> customBlocks = new LinkedHashSet<>();
+
+    public TrackerConfig() {
+        this(FMLPaths.CONFIGDIR.get().resolve(OreTrackerMod.MODID + ".json"));
+    }
+
+    public TrackerConfig(Path configFile) {
+        this.configFile = configFile;
+    }
+
+    public int getScanRadius() {
+        return scanRadius;
+    }
+
+    public void setScanRadius(int radius) {
+        this.scanRadius = clampRadius(radius);
+        save();
+    }
+
+    public Set<ResourceLocation> getCustomBlocks() {
+        return Collections.unmodifiableSet(customBlocks);
+    }
+
+    public boolean isCustomBlock(ResourceLocation id) {
+        return customBlocks.contains(id);
+    }
+
+    public boolean toggleCustomBlock(ResourceLocation id) {
+        boolean added;
+        if (customBlocks.contains(id)) {
+            customBlocks.remove(id);
+            added = false;
+        } else {
+            customBlocks.add(id);
+            added = true;
+        }
+        save();
+        return added;
+    }
+
+    public boolean addCustomBlock(ResourceLocation id) {
+        boolean added = customBlocks.add(id);
+        if (added) {
+            save();
+        }
+        return added;
+    }
+
+    public boolean removeCustomBlock(ResourceLocation id) {
+        boolean removed = customBlocks.remove(id);
+        if (removed) {
+            save();
+        }
+        return removed;
+    }
+
+    public void clearCustomBlocks() {
+        if (!customBlocks.isEmpty()) {
+            customBlocks.clear();
+            save();
+        }
+    }
+
+    public boolean isOreBlock(BlockState state) {
+        if (state.isAir()) {
+            return false;
+        }
+        if (state.is(Tags.Blocks.ORES)) {
+            return true;
+        }
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        return isOrePath(id.getPath());
+    }
+
+    public boolean isSelectedCustomBlock(BlockState state) {
+        if (state.isAir() || customBlocks.isEmpty()) {
+            return false;
+        }
+        Block block = state.getBlock();
+        return customBlocks.contains(BuiltInRegistries.BLOCK.getKey(block));
+    }
+
+    public boolean matches(BlockState state, boolean includeOres, boolean includeCustomBlocks) {
+        if (state.isAir()) {
+            return false;
+        }
+        if (includeCustomBlocks && isSelectedCustomBlock(state)) {
+            return true;
+        }
+        return includeOres && isOreBlock(state);
+    }
+
+    /**
+     * Fallback for mods that do not tag their ores with #c:ores.
+     * Avoids broad prefixes like "ore_" so modded machines (e.g. ore_washer) are not false-flagged.
+     */
+    public static boolean isOrePath(String path) {
+        if (path == null || path.isEmpty()) {
+            return false;
+        }
+        String lower = path.toLowerCase(Locale.ROOT);
+        return lower.equals("ancient_debris")
+                || lower.equals("ore")
+                || lower.endsWith("_ore");
+    }
+
+    public static int clampRadius(int radius) {
+        return Math.max(MIN_RADIUS, Math.min(MAX_RADIUS, radius));
+    }
+
+    /**
+     * Deterministic fallback RGB (0xRRGGBB) used only when neither a texture sprite nor map color is available.
+     */
+    public static int fallbackColorForKey(String fullId) {
+        int hash = fullId.hashCode();
+        float hue = ((hash & 0x7FFFFFFF) % 360) / 360.0f;
+        return hsvToRgb(hue, 0.80f, 1.0f);
+    }
+
+    private static int hsvToRgb(float hue, float saturation, float value) {
+        float h = (hue - (float) Math.floor(hue)) * 6.0f;
+        int sector = (int) Math.floor(h);
+        float f = h - sector;
+        float p = value * (1.0f - saturation);
+        float q = value * (1.0f - saturation * f);
+        float t = value * (1.0f - saturation * (1.0f - f));
+        float r, g, b;
+        switch (sector % 6) {
+            case 0 -> { r = value; g = t; b = p; }
+            case 1 -> { r = q; g = value; b = p; }
+            case 2 -> { r = p; g = value; b = t; }
+            case 3 -> { r = p; g = q; b = value; }
+            case 4 -> { r = t; g = p; b = value; }
+            default -> { r = value; g = p; b = q; }
+        }
+        int ri = Math.round(r * 255.0f) & 0xFF;
+        int gi = Math.round(g * 255.0f) & 0xFF;
+        int bi = Math.round(b * 255.0f) & 0xFF;
+        return (ri << 16) | (gi << 8) | bi;
+    }
+
+    public void load() {
+        if (!Files.exists(configFile)) {
+            return;
+        }
+        try {
+            String raw = Files.readString(configFile);
+            StoredData data = GSON.fromJson(raw, StoredData.class);
+            if (data == null) {
+                return;
+            }
+            this.scanRadius = clampRadius(data.scanRadius);
+            this.customBlocks.clear();
+            if (data.customBlocks != null) {
+                for (String entry : data.customBlocks) {
+                    if (entry == null || entry.isBlank()) {
+                        continue;
+                    }
+                    ResourceLocation parsed = ResourceLocation.tryParse(entry.trim());
+                    if (parsed != null) {
+                        this.customBlocks.add(parsed);
+                    }
+                }
+            }
+        } catch (IOException | JsonParseException e) {
+            LOGGER.warn("Failed to read {}, using defaults: {}", configFile, e.getMessage());
+        }
+    }
+
+    public void save() {
+        StoredData data = new StoredData();
+        data.scanRadius = this.scanRadius;
+        data.customBlocks = new ArrayList<>(this.customBlocks.size());
+        for (ResourceLocation id : this.customBlocks) {
+            data.customBlocks.add(id.toString());
+        }
+        try {
+            Path parent = configFile.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+            Files.writeString(configFile, GSON.toJson(data));
+        } catch (IOException e) {
+            LOGGER.warn("Failed to save {}: {}", configFile, e.getMessage());
+        }
+    }
+
+    private static final class StoredData {
+        int scanRadius = DEFAULT_RADIUS;
+        List<String> customBlocks = new ArrayList<>();
+    }
+}

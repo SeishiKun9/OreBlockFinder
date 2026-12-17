@@ -1,0 +1,90 @@
+package com.oretracker;
+
+import net.minecraft.resources.ResourceLocation;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class TrackerConfigTest {
+
+    @Test
+    void detectsVanillaAndModdedOrePathsWithoutFalsePositives() {
+        assertTrue(TrackerConfig.isOrePath("diamond_ore"));
+        assertTrue(TrackerConfig.isOrePath("deepslate_zinc_ore"));
+        assertTrue(TrackerConfig.isOrePath("nether_osmium_ore"));
+        assertTrue(TrackerConfig.isOrePath("ancient_debris"));
+
+        assertFalse(TrackerConfig.isOrePath("stone"));
+        assertFalse(TrackerConfig.isOrePath("ore_washer"));
+        assertFalse(TrackerConfig.isOrePath("spore_blossom"));
+        assertFalse(TrackerConfig.isOrePath("deepslate_core"));
+        assertFalse(TrackerConfig.isOrePath(""));
+        assertFalse(TrackerConfig.isOrePath(null));
+    }
+
+    @Test
+    void clampsScanRadiusToValidRange() {
+        assertEquals(TrackerConfig.MIN_RADIUS, TrackerConfig.clampRadius(1));
+        assertEquals(TrackerConfig.MAX_RADIUS, TrackerConfig.clampRadius(500));
+        assertEquals(32, TrackerConfig.clampRadius(32));
+    }
+
+    @Test
+    void persistsAndReloadsCustomModdedBlocks(@TempDir Path tempDir) throws Exception {
+        Path file = tempDir.resolve("oretracker.json");
+        TrackerConfig saved = new TrackerConfig(file);
+        saved.setScanRadius(48);
+        ResourceLocation moddedBlock = ResourceLocation.fromNamespaceAndPath("create", "zinc_ore");
+        ResourceLocation spawner = ResourceLocation.fromNamespaceAndPath("minecraft", "spawner");
+        assertTrue(saved.addCustomBlock(moddedBlock));
+        assertTrue(saved.addCustomBlock(spawner));
+
+        assertTrue(Files.exists(file));
+
+        TrackerConfig loaded = new TrackerConfig(file);
+        loaded.load();
+
+        assertEquals(48, loaded.getScanRadius());
+        assertTrue(loaded.isCustomBlock(moddedBlock));
+        assertTrue(loaded.isCustomBlock(spawner));
+        assertEquals(2, loaded.getCustomBlocks().size());
+    }
+
+    @Test
+    void ignoresCorruptConfigGracefully(@TempDir Path tempDir) throws Exception {
+        Path file = tempDir.resolve("oretracker.json");
+        Files.writeString(file, "{not valid json");
+
+        TrackerConfig cfg = new TrackerConfig(file);
+        assertDoesNotThrow(cfg::load);
+        assertEquals(TrackerConfig.DEFAULT_RADIUS, cfg.getScanRadius());
+    }
+
+    @Test
+    void producesDeterministicFallbackColors() {
+        int c1 = TrackerConfig.fallbackColorForKey("mekanism:osmium_ore");
+        int c2 = TrackerConfig.fallbackColorForKey("mekanism:osmium_ore");
+        assertEquals(c1, c2);
+        assertNotEquals(0, c1);
+    }
+
+    @Test
+    void searchesBySpecificBlockOrModName() {
+        assertTrue(BlockPickerScreen.matchesQuery(
+                "zinc", "zinc ore", "create", "create", "create:zinc_ore"));
+        assertTrue(BlockPickerScreen.matchesQuery(
+                "applied energistics", "certus quartz ore", "ae2", "applied energistics 2", "ae2:quartz_ore"));
+        assertTrue(BlockPickerScreen.matchesQuery(
+                "ae2", "me controller", "ae2", "applied energistics 2", "ae2:controller"));
+        assertTrue(BlockPickerScreen.matchesQuery(
+                "mekanism osmium", "osmium ore", "mekanism", "mekanism", "mekanism:osmium_ore"));
+        assertTrue(BlockPickerScreen.matchesQuery(
+                "@create", "cogwheel", "create", "create", "create:cogwheel"));
+        assertFalse(BlockPickerScreen.matchesQuery(
+                "@create", "creative block", "othermod", "other mod", "othermod:creative_block"));
+    }
+}
