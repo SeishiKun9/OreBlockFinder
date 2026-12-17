@@ -103,4 +103,16 @@ class TrackerConfigTest {
         assertFalse(BlockPickerScreen.matchesQuery(
                 "@create", "creative block", "othermod", "other mod", "othermod:creative_block"));
     }
+
+    @Test
+    void resolvesFluidBucketItemsForLiquidBlocks() {
+        assertEquals(net.minecraft.world.item.Items.WATER_BUCKET,
+                BlockPickerScreen.resolveDisplayItem(net.minecraft.world.level.block.Blocks.WATER));
+        assertEquals(net.minecraft.world.item.Items.LAVA_BUCKET,
+                BlockPickerScreen.resolveDisplayItem(net.minecraft.world.level.block.Blocks.LAVA));
+        assertEquals(net.minecraft.world.item.Items.STONE,
+                BlockPickerScreen.resolveDisplayItem(net.minecraft.world.level.block.Blocks.STONE));
+        assertEquals(net.minecraft.world.item.Items.AIR,
+                BlockPickerScreen.resolveDisplayItem(net.minecraft.world.level.block.Blocks.AIR));
+    }
 }
